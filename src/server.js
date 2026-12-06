@@ -63,11 +63,61 @@ app.post('/henzo/entrar', express.urlencoded({ extended: false, limit: '2kb' }),
   res.cookie('henzo_family', henzoToken, { httpOnly: true, secure: true, sameSite: 'lax', path: '/', maxAge: Math.max(0, henzoUntil-now) });
   res.redirect(303, dest);
 });
+
+let familyPortrait = null;
+app.get('/henzo/foto', (req, res) => {
+  henzoHeaders(res);
+  if (!henzoEnabled()) { familyPortrait = null; return res.sendStatus(404); }
+  if (!henzoAuthorized(req)) return res.sendStatus(401);
+  if (!familyPortrait) return res.sendStatus(404);
+  res.type('image/jpeg').send(familyPortrait);
+});
+app.post('/henzo/foto', (req, res) => {
+  henzoHeaders(res);
+  if (!henzoEnabled()) return res.sendStatus(404);
+  if (!henzoAuthorized(req)) return res.sendStatus(401);
+  const data = req.body?.photo;
+  if (typeof data !== 'string' || data.length > 1500000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) return res.sendStatus(400);
+  const image = Buffer.from(data, 'base64');
+  if (image.length < 100 || image.length > 1000000 || image[0] !== 255 || image[1] !== 216 || image[2] !== 255 || image.at(-2) !== 255 || image.at(-1) !== 217) return res.sendStatus(400);
+  familyPortrait = image;
+  res.json({ok:true});
+});
+const familyPortraitExpiry = setTimeout(() => { familyPortrait = null; }, Math.max(0, Math.min(2147483647, henzoUntil - Date.now())));
+familyPortraitExpiry.unref();
+const familyPortraitUI = `<style>
+.hero{justify-content:space-between;gap:25px}
+.hero .family-portrait{position:relative;flex:0 0 31%;max-width:340px;min-width:0;display:none;transform:rotate(3deg);background:#fff9e9;padding:9px 9px 20px;border-radius:18px;box-shadow:0 14px 35px #081e3666;color:#16334a;text-align:center;z-index:1}
+.hero .family-portrait.visible{display:block}.family-portrait img{display:block;width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:12px}.family-portrait figcaption{font-weight:850;letter-spacing:-.03em;font-size:16px;margin-top:9px}
+.family-photo-admin{font-size:12px;color:#61727a;text-align:center;margin:16px auto 0;max-width:500px}.family-photo-admin label{cursor:pointer;text-decoration:underline;text-underline-offset:3px}.family-photo-admin input{position:absolute;opacity:0;width:1px;height:1px}.family-photo-admin label:focus-within{outline:2px solid #b58c43}
+@media(max-width:650px){.hero{display:flex;flex-direction:column;justify-content:center;align-items:stretch;gap:16px}.hero .family-portrait{order:-1;align-self:center;max-width:200px;width:58%;margin:0 auto;flex:auto;transform:rotate(3deg);padding:6px 6px 12px}.hero h1{margin-top:12px}.hero .family-portrait.visible + .hero-inner{margin-top:0}.family-portrait figcaption{font-size:13px}}
+</style><script>
+(function(){
+ const hero=document.getElementById('hero'); if(!hero)return;
+ const frame=document.createElement('figure');frame.className='family-portrait';
+ const photo=document.createElement('img');photo.alt='Foto do explorador';const cap=document.createElement('figcaption');cap.textContent='O explorador da vez! ✦';
+ frame.append(photo,cap);hero.append(frame);photo.onload=()=>frame.classList.add('visible');photo.onerror=()=>frame.classList.remove('visible');photo.src='/henzo/foto';
+ const admin=document.createElement('div');admin.className='family-photo-admin';
+ admin.innerHTML='<label>Adicionar ou trocar foto do explorador<input type="file" accept="image/*"></label><p role="status" aria-live="polite"></p>';
+ document.querySelector('.footer')?.append(admin);
+ const input=admin.querySelector('input'), status=admin.querySelector('p');
+ input.addEventListener('change',async()=>{const file=input.files?.[0];if(!file)return;let url;
+ try{status.textContent='Preparando a foto…';url=URL.createObjectURL(file);
+ const img=new Image();img.src=url;await img.decode();const scale=Math.min(1,1000/Math.max(img.width,img.height));
+ const canvas=document.createElement('canvas');canvas.width=Math.round(img.width*scale);canvas.height=Math.round(img.height*scale);const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);
+ const encoded=canvas.toDataURL('image/jpeg',.86).split(',')[1];
+ const r=await fetch('/henzo/foto',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({photo:encoded})});if(!r.ok)throw Error('upload');
+ photo.src='/henzo/foto?t='+Date.now();status.textContent='Foto adicionada! Já aparece nos outros aparelhos enquanto o servidor estiver ativo.';hero.scrollIntoView({behavior:'smooth'});
+ }catch(e){status.textContent='Não consegui enviar. Tente escolher uma foto JPG, PNG ou WebP.'}finally{if(url)URL.revokeObjectURL(url);input.value=''}
+ });
+})();
+</script>`;
+
 app.get(['/', '/index.html', '/tablet', '/tablet.html'], (req, res, next) => {
   if (!henzoEnabled()) return next();
   henzoHeaders(res);
   if (!henzoAuthorized(req)) return henzoGate(res, false, req.path.startsWith('/tablet') ? '/tablet' : '/');
-  res.type('html').send(process.env.HENZO_PREVIEW_HTML);
+  res.type('html').send(process.env.HENZO_PREVIEW_HTML.replace('</body>', familyPortraitUI + '</body>'));
 });
 
 app.use(express.static('public', {
