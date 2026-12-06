@@ -113,11 +113,65 @@ const familyPortraitUI = `<style>
 })();
 </script>`;
 
+
+const adventureJournalUI = `<style>
+.memory-launch{margin:14px 0;display:flex;gap:12px;flex-wrap:wrap}.memory-launch button{background:#237d6d;color:white;border-radius:15px;padding:14px 20px;font-weight:800;cursor:pointer}
+.mem-panel{display:none;position:fixed;inset:0;z-index:100;background:#f8f3e8;overflow:auto;color:#16334a;padding:20px max(16px,calc((100vw - 1040px)/2));overscroll-behavior:contain}.mem-panel.active{display:block}.mem-panel h2{font-size:clamp(32px,6vw,60px);letter-spacing:-.06em;line-height:1;margin:22px 0 10px}.mem-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.mem-panel button,.mem-panel label.mem-btn{border:0;display:inline-flex;align-items:center;justify-content:center;border-radius:12px;padding:11px 15px;background:#e5e9df;color:#16334a;font-weight:750;cursor:pointer;font-size:14px}.mem-panel .mem-primary{background:#237d6d;color:#fff}.mem-panel .mem-tabs{display:flex;gap:8px;overflow-x:auto;margin:20px 0;padding:3px}.mem-tabs button{white-space:nowrap}.mem-tabs button[aria-pressed=true]{background:#16334a;color:white}.mem-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(235px,1fr));gap:14px}.mem-card{background:#fffdf6;border:1px solid #ded9c9;border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:10px}.mem-card h3{font-size:20px;line-height:1.15;margin:0}.mem-card .mem-picture{aspect-ratio:4/3;background:#eee7d6;display:grid;place-items:center;border-radius:13px;overflow:hidden;font-size:44px;position:relative}.mem-picture img{width:100%;height:100%;object-fit:cover;position:absolute;inset:0}.mem-card .mem-mark{display:flex;align-items:center;gap:8px;font-weight:800;color:#266d5e}.mem-mark input{width:22px;height:22px;accent-color:#237d6d}.mem-actions{display:flex;flex-wrap:wrap;gap:8px}.mem-actions input[type=file]{position:absolute;width:1px;height:1px;opacity:0}.mem-actions label:focus-within{outline:2px solid #ad7023}.mem-note{font-size:13px;color:#61727a}.mem-status{min-height:20px;color:#266d5e;font-weight:700}.mem-progress{background:#e4dfd0;height:9px;border-radius:20px;overflow:hidden}.mem-progress i{background:#237d6d;height:100%;display:block;transition:width .3s}.mem-export{margin:20px 0;display:flex;gap:10px;flex-wrap:wrap}.mem-panel button:disabled{opacity:.5;cursor:not-allowed}
+@media(max-width:480px){.mem-panel{padding:16px 12px 40px}.mem-grid{grid-template-columns:1fr}.mem-card{padding:14px}.mem-panel h2{font-size:38px}}
+</style><script>
+(function(){
+ if(typeof data==='undefined'||!Array.isArray(data))return;
+ const selections=[[3,4,6,7,9,10,11],[1,2,5,7,8,9],[2,5,6,9,10,11],[4]];
+ const labels=[['Barca','Submarino','CCBB','VLT e Uruguaiana','Planetário','Lagoa Rodrigo de Freitas','Árvore da Lagoa'],['Ponte Rio–Niterói','BioParque','AquaRio','Roda-gigante','Metrô','Play City'],['Fortaleza','Centro EcoCultural','Parque Orla Piratininga','Parque natalino','Campo de São Bento','Surpresa de Natal'],['Museu do Amanhã']];
+ const entries=selections.flatMap((arr,d)=>arr.map((j,k)=>({id:String(d+1)+'-'+String(k+1).padStart(2,'0'),day:d,name:labels[d][k],icon:data[d].stops[j]?.[1]||'✦'})));
+ const dbp=new Promise((resolve,reject)=>{const r=indexedDB.open('family-adventure-memories-v1',1);r.onupgradeneeded=()=>r.result.createObjectStore('memories',{keyPath:'id'});r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});
+ const records=new Map(); let tab=0, urls=[], loaded=false, busy=false;
+ function el(tag,cls,txt){const x=document.createElement(tag);if(cls)x.className=cls;if(txt!==undefined)x.textContent=txt;return x}
+ function button(txt,fn,cls){const b=el('button',cls,txt);b.type='button';b.onclick=fn;return b}
+ async function save(entry){const db=await dbp;await new Promise((resolve,reject)=>{const t=db.transaction('memories','readwrite');t.objectStore('memories').put(entry);t.oncomplete=resolve;t.onerror=()=>reject(t.error);t.onabort=()=>reject(t.error)});records.set(entry.id,entry)}
+ async function load(){const db=await dbp;const arr=await new Promise((resolve,reject)=>{const r=db.transaction('memories').objectStore('memories').getAll();r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});arr.forEach(x=>records.set(x.id,x));loaded=true}
+ const panel=el('section','mem-panel');panel.setAttribute('role','dialog');panel.setAttribute('aria-label','Diário de viagem');document.body.append(panel);
+ const home=document.getElementById('home'), passport=home?.querySelector('.passport');if(!passport)return;
+ const launch=el('div','memory-launch');launch.append(button('📸 Modo viagem — registrar aventuras',()=>open(0),'mem-primary'));passport.after(launch);
+ async function open(d){tab=d;panel.classList.add('active');document.body.style.overflow='hidden';try{if(!loaded)await load();render();panel.scrollTop=0}catch(e){panel.replaceChildren(button('← Voltar',close),el('p','','Não foi possível abrir o diário neste navegador. Use Safari ou Chrome e permita o armazenamento local.'))}}
+ function close(){panel.classList.remove('active');document.body.style.overflow='';urls.forEach(URL.revokeObjectURL);urls=[]}
+ function status(msg){const s=panel.querySelector('.mem-status');if(s)s.textContent=msg}
+ function download(blob,name){const u=URL.createObjectURL(blob),a=el('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)}
+ function filename(e,r){const ext=(r.photo.type||'').includes('png')?'png':(r.photo.type||'').includes('webp')?'webp':(r.photo.type||'').includes('heic')?'heic':(r.photo.type||'').includes('heif')?'heif':(r.photo.type||'').includes('jpeg')?'jpg':(r.originalName||'').split('.').pop().replace(/[^a-z0-9]/gi,'').slice(0,8)||'jpg';return e.id+'-'+e.name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/gi,'-').toLowerCase()+'.'+ext}
+ async function register(e,file){if(!file||busy)return;if(file.size>35*1024*1024){status('Foto muito grande. Selecione uma de até 35 MB.');return}busy=true;try{await save({id:e.id,done:true,photo:file,originalName:file.name,at:new Date().toISOString()});render();status('Carimbo conquistado! Foto guardada neste aparelho.');}catch(err){status('Não foi possível guardar. Confira o espaço disponível e tente novamente.')}finally{busy=false}}
+ function render(){
+ urls.forEach(URL.revokeObjectURL);urls=[];panel.replaceChildren();
+ const top=el('div','mem-top');top.append(button('← Voltar ao roteiro',close),el('span','mem-note','PASSAPORTE • MODO VIAGEM'));panel.append(top,el('h2','','Meu diário de aventuras'),el('p','','Marque cada descoberta e registre uma foto para colar no passaporte impresso.'));
+ const n=entries.filter(e=>records.get(e.id)?.done).length,p=el('div','mem-progress'),i=el('i');i.style.width=(100*n/entries.length)+'%';p.append(i);panel.append(el('p','mem-mark',n+' de '+entries.length+' carimbos conquistados'),p);
+ const tabs=el('div','mem-tabs');data.forEach((d,i)=>{let b=button(d.day,()=>{tab=i;render()});b.setAttribute('aria-pressed',String(tab===i));tabs.append(b)});panel.append(tabs);
+ const grid=el('div','mem-grid');entries.filter(e=>e.day===tab).forEach(e=>{
+ const rec=records.get(e.id),card=el('article','mem-card'),pic=el('div','mem-picture',e.icon);
+ if(rec?.photo){const u=URL.createObjectURL(rec.photo);urls.push(u);const img=el('img');img.alt='Foto de '+e.name;img.src=u;img.onerror=()=>img.remove();pic.append(img)}
+ card.append(pic,el('h3','',e.name),el('span','mem-note','Carimbo '+e.id+(rec?.done?' • Conquistado':'')));
+ const mark=el('label','mem-mark'),check=el('input');check.type='checkbox';check.checked=!!rec?.done;check.onchange=async()=>{try{await save({...rec,id:e.id,done:check.checked});render()}catch(err){check.checked=!check.checked;status('Não foi possível salvar.')}};mark.append(check,document.createTextNode('Fiz essa aventura!'));card.append(mark);
+ const actions=el('div','mem-actions');for(const [label,cam] of [['📷 Tirar foto',true],['Escolher foto',false]]){const l=el('label','mem-btn',label),f=el('input');f.type='file';f.accept='image/*';if(cam)f.setAttribute('capture','environment');f.onchange=()=>register(e,f.files?.[0]);l.append(f);actions.append(l)}
+ if(rec?.photo){actions.append(button('Salvar foto',()=>download(rec.photo,filename(e,rec))),button('Remover foto',async()=>{if(!confirm('Remover a foto deste carimbo?'))return;try{await save({id:e.id,done:rec.done});render()}catch{status('Não consegui remover a foto.')}}))}
+ card.append(actions);grid.append(card)});panel.append(grid);
+ const msg=el('p','mem-status');msg.setAttribute('role','status');panel.append(msg);
+ const exp=el('div','mem-export');const b=button('⬇ Exportar todas as fotos (.zip)',exportZip,'mem-primary');b.disabled=!entries.some(e=>records.get(e.id)?.photo);exp.append(b);panel.append(exp,el('p','mem-note','As fotos e os carimbos ficam no navegador deste aparelho, não no servidor. Escolha um celular principal e exporte as fotos após cada dia e antes de o roteiro sair do ar. Não limpe os dados do navegador. Se usar outro aparelho, envie as fotos para o celular principal e selecione-as no carimbo certo.'));
+ }
+ const table=Uint32Array.from({length:256},(_,i)=>{for(let j=0;j<8;j++)i=i&1?0xedb88320^(i>>>1):i>>>1;return i>>>0});
+ function crc(a){let n=0xffffffff;for(const x of a)n=table[(n^x)&255]^(n>>>8);return (n^0xffffffff)>>>0}
+ async function exportZip(){if(busy)return;busy=true;status('Preparando arquivo…');try{
+ const files=[];for(const e of entries){const rec=records.get(e.id);if(rec?.photo)files.push({name:filename(e,rec),bytes:new Uint8Array(await rec.photo.arrayBuffer())})}
+ const enc=new TextEncoder(),manifest=entries.map(e=>({carimbo:e.id,experiencia:e.name,concluida:!!records.get(e.id)?.done,arquivo:records.get(e.id)?.photo?filename(e,records.get(e.id)):null}));files.push({name:'carimbos.json',bytes:enc.encode(JSON.stringify(manifest,null,2))});
+ const chunks=[],central=[];let offset=0,csize=0;
+ for(const f of files){const name=enc.encode(f.name),sum=crc(f.bytes),len=f.bytes.length,l=new Uint8Array(30+name.length),v=new DataView(l.buffer);v.setUint32(0,0x04034b50,true);v.setUint16(4,20,true);v.setUint16(6,0x800,true);v.setUint32(14,sum,true);v.setUint32(18,len,true);v.setUint32(22,len,true);v.setUint16(26,name.length,true);l.set(name,30);chunks.push(l,f.bytes);
+ const c=new Uint8Array(46+name.length),w=new DataView(c.buffer);w.setUint32(0,0x02014b50,true);w.setUint16(4,20,true);w.setUint16(6,20,true);w.setUint16(8,0x800,true);w.setUint32(16,sum,true);w.setUint32(20,len,true);w.setUint32(24,len,true);w.setUint16(28,name.length,true);w.setUint32(42,offset,true);c.set(name,46);central.push(c);csize+=c.length;offset+=l.length+len;}
+ const end=new Uint8Array(22),z=new DataView(end.buffer);z.setUint32(0,0x06054b50,true);z.setUint16(8,files.length,true);z.setUint16(10,files.length,true);z.setUint32(12,csize,true);z.setUint32(16,offset,true);download(new Blob([...chunks,...central,end],{type:'application/zip'}),'passaporte-fotos.zip');status('Arquivo preparado. Confira em Downloads/Arquivos antes de sair.')}catch(e){status('Não consegui exportar tudo. Salve as fotos individualmente.')}finally{busy=false}}
+})();
+</script>`;
+
 app.get(['/', '/index.html', '/tablet', '/tablet.html'], (req, res, next) => {
   if (!henzoEnabled()) return next();
   henzoHeaders(res);
   if (!henzoAuthorized(req)) return henzoGate(res, false, req.path.startsWith('/tablet') ? '/tablet' : '/');
-  res.type('html').send(process.env.HENZO_PREVIEW_HTML.replace('</body>', familyPortraitUI + '</body>'));
+  res.type('html').send(process.env.HENZO_PREVIEW_HTML.replace('</body>', familyPortraitUI + adventureJournalUI + '</body>'));
 });
 
 app.use(express.static('public', {
