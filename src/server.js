@@ -1,5 +1,6 @@
 // server.js — LifeOS v0.36.1 + Gumate Lab
 import express from 'express';
+import { registerFamilyAlbum } from './family-album.js';
 import { config } from './config.js';
 import { testarConexao } from './supabase.js';
 import { registrarRotasAtalhos } from './atalhos.js';
@@ -31,7 +32,8 @@ app.use(express.json({ limit: '2mb' }));
 // Temporarily replace only the entry screens for the family adventure.
  // Original HTML, APIs, database and PWA identity remain untouched.
 const henzoUntil = Date.parse('2026-12-15T03:00:00Z');
-const henzoEnabled = () => Date.now() < henzoUntil && process.env.HENZO_PREVIEW_DISABLED !== '1' && Boolean(process.env.HENZO_PREVIEW_HTML && process.env.HENZO_ACCESS_CODE && process.env.HENZO_SESSION_TOKEN);
+const familyAlbumEnabled = () => Boolean(process.env.HENZO_PREVIEW_HTML && process.env.HENZO_ACCESS_CODE && process.env.HENZO_SESSION_TOKEN);
+const henzoEnabled = () => Date.now() < henzoUntil && process.env.HENZO_PREVIEW_DISABLED !== '1' && familyAlbumEnabled();
 const henzoAccess = process.env.HENZO_ACCESS_CODE;
 const henzoToken = process.env.HENZO_SESSION_TOKEN;
 const henzoAttempts = new Map();
@@ -47,44 +49,24 @@ function henzoGate(res, error = false, dest = '/') {
   res.status(error ? 401 : 200).type('html').send(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow,noarchive"><meta name="theme-color" content="#17384b"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=4"><link rel="icon" href="/favicon.ico?v=4"><title>LifeOS</title><style>*{box-sizing:border-box}body{margin:0;min-height:100dvh;display:grid;place-items:center;background:radial-gradient(ellipse at 85% 10%,#317d86,#17384b 55%,#102c40);color:#fff;font:16px/1.5 system-ui,sans-serif;padding:20px}.card{max-width:440px;width:100%;padding:34px;background:#fff9ec;color:#17384b;border-radius:28px;box-shadow:0 20px 80px #071b2a66}.eyebrow{font-size:11px;letter-spacing:.16em;font-weight:800;color:#45736e}h1{font-size:clamp(50px,12vw,76px);letter-spacing:-.07em;line-height:.95;margin:16px 0}h1 em{font-style:normal;color:#ad7023}input,button{font:inherit;width:100%;padding:15px;border-radius:13px}input{border:1px solid #aab8b2;letter-spacing:.2em;text-align:center}button{border:0;background:#f5c665;color:#17384b;font-weight:850;margin-top:10px;cursor:pointer}small{display:block;color:#52686e;margin-top:15px}label{font-weight:700;display:block;margin:20px 0 6px}.error{color:#ab322e}</style></head><body><main class="card"><span class="eyebrow">✦ PASSAPORTE DE AVENTURAS</span><h1>Henzo<br><em>no Rio!</em></h1><p>Uma surpresa cheia de descobertas espera por você. Vamos abrir seu passaporte?</p><form method="post" action="/henzo/entrar"><input type="hidden" name="dest" value="${dest}"><label for="code">Código da família</label><input id="code" name="code" inputmode="numeric" autocomplete="off" maxlength="8" required placeholder="••••••••">${error?'<p class="error">Código incorreto. Confira com o Mat ou o Gustavo.</p>':''}<button>Começar aventura →</button></form><small>Uma página especial e temporária, preparada com carinho.</small></main></body></html>`);
 }
 app.post('/henzo/entrar', express.urlencoded({ extended: false, limit: '2kb' }), (req, res) => {
-  if (!henzoEnabled()) return res.redirect(303, '/');
+  if (!familyAlbumEnabled()) return res.redirect(303, '/');
   henzoHeaders(res);
   const now = Date.now();
   for (const [key, value] of henzoAttempts) if (now - value.at > 600000) henzoAttempts.delete(key);
   const key = req.ip;
   const attempts = henzoAttempts.get(key) || { at: now, count: 0 };
   if (attempts.count >= 12) return res.status(429).send('Muitas tentativas. Tente novamente em alguns minutos.');
-  const dest = req.body.dest === '/tablet' ? '/tablet' : '/';
+  const dest = req.body.dest === '/henzo' || !henzoEnabled() ? '/henzo' : req.body.dest === '/tablet' ? '/tablet' : '/';
   if (req.body.code !== henzoAccess) {
     attempts.count++; henzoAttempts.set(key, attempts);
     return henzoGate(res, true, dest);
   }
   henzoAttempts.delete(key);
-  res.cookie('henzo_family', henzoToken, { httpOnly: true, secure: true, sameSite: 'lax', path: '/', maxAge: Math.max(0, henzoUntil-now) });
+  res.cookie('henzo_family', henzoToken, { httpOnly: true, secure: true, sameSite: 'lax', path: '/', maxAge: 30*24*60*60*1000 });
   res.redirect(303, dest);
 });
 
-let familyPortrait = null;
-app.get('/henzo/foto', (req, res) => {
-  henzoHeaders(res);
-  if (!henzoEnabled()) { familyPortrait = null; return res.sendStatus(404); }
-  if (!henzoAuthorized(req)) return res.sendStatus(401);
-  if (!familyPortrait) return res.sendStatus(404);
-  res.type('image/jpeg').send(familyPortrait);
-});
-app.post('/henzo/foto', (req, res) => {
-  henzoHeaders(res);
-  if (!henzoEnabled()) return res.sendStatus(404);
-  if (!henzoAuthorized(req)) return res.sendStatus(401);
-  const data = req.body?.photo;
-  if (typeof data !== 'string' || data.length > 1500000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) return res.sendStatus(400);
-  const image = Buffer.from(data, 'base64');
-  if (image.length < 100 || image.length > 1000000 || image[0] !== 255 || image[1] !== 216 || image[2] !== 255 || image.at(-2) !== 255 || image.at(-1) !== 217) return res.sendStatus(400);
-  familyPortrait = image;
-  res.json({ok:true});
-});
-const familyPortraitExpiry = setTimeout(() => { familyPortrait = null; }, Math.max(0, Math.min(2147483647, henzoUntil - Date.now())));
-familyPortraitExpiry.unref();
+registerFamilyAlbum(app,{authorized:henzoAuthorized,enabled:familyAlbumEnabled,headers:henzoHeaders});
 const familyPortraitUI = `<style>
 .hero{justify-content:space-between;gap:25px}
 .hero .family-portrait{position:relative;flex:0 0 31%;max-width:340px;min-width:0;display:none;transform:rotate(3deg);background:#fff9e9;padding:9px 9px 20px;border-radius:18px;box-shadow:0 14px 35px #081e3666;color:#16334a;text-align:center;z-index:1}
@@ -107,7 +89,7 @@ const familyPortraitUI = `<style>
  const canvas=document.createElement('canvas');canvas.width=Math.round(img.width*scale);canvas.height=Math.round(img.height*scale);const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);
  const encoded=canvas.toDataURL('image/jpeg',.86).split(',')[1];
  const r=await fetch('/henzo/foto',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({photo:encoded})});if(!r.ok)throw Error('upload');
- photo.src='/henzo/foto?t='+Date.now();status.textContent='Foto adicionada! Já aparece nos outros aparelhos enquanto o servidor estiver ativo.';hero.scrollIntoView({behavior:'smooth'});
+ photo.src='/henzo/foto?t='+Date.now();status.textContent='Foto adicionada! Guardada no álbum privado e disponível nos outros aparelhos.';hero.scrollIntoView({behavior:'smooth'});
  }catch(e){status.textContent='Não consegui enviar. Tente escolher uma foto JPG, PNG ou WebP.'}finally{if(url)URL.revokeObjectURL(url);input.value=''}
  });
 })();
@@ -128,19 +110,29 @@ const adventureJournalUI = `<style>
  const records=new Map(); let tab=0, urls=[], loaded=false, busy=false;
  function el(tag,cls,txt){const x=document.createElement(tag);if(cls)x.className=cls;if(txt!==undefined)x.textContent=txt;return x}
  function button(txt,fn,cls){const b=el('button',cls,txt);b.type='button';b.onclick=fn;return b}
- async function save(entry){const db=await dbp;await new Promise((resolve,reject)=>{const t=db.transaction('memories','readwrite');t.objectStore('memories').put(entry);t.oncomplete=resolve;t.onerror=()=>reject(t.error);t.onabort=()=>reject(t.error)});records.set(entry.id,entry)}
- async function removeRecord(id){const db=await dbp;await new Promise((resolve,reject)=>{const t=db.transaction('memories','readwrite');t.objectStore('memories').delete(id);t.oncomplete=resolve;t.onerror=()=>reject(t.error);t.onabort=()=>reject(t.error)});records.delete(id)}
- async function resetJournal(){if(busy)return;if(!confirm('Apagar TODOS os carimbos e fotos do Modo viagem neste aparelho? Exporte as fotos antes, se quiser guardá-las. Esta ação não pode ser desfeita.'))return;busy=true;try{const db=await dbp;await new Promise((resolve,reject)=>{const t=db.transaction('memories','readwrite');t.objectStore('memories').clear();t.oncomplete=resolve;t.onerror=()=>reject(t.error);t.onabort=()=>reject(t.error)});records.clear();render();status('Registros do Modo viagem apagados neste aparelho.')}catch(e){status('Não consegui apagar os registros.')}finally{busy=false}}
- async function load(){const db=await dbp;const arr=await new Promise((resolve,reject)=>{const r=db.transaction('memories').objectStore('memories').getAll();r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});arr.forEach(x=>records.set(x.id,x));loaded=true}
+ async function api(path,options){const r=await fetch('/henzo/records'+path,{cache:'no-store',...options});if(!r.ok)throw Error('album '+r.status);return r}
+ async function localPut(entry){const db=await dbp;await new Promise((resolve,reject)=>{const t=db.transaction('memories','readwrite');t.objectStore('memories').put(entry);t.oncomplete=resolve;t.onerror=()=>reject(t.error);t.onabort=()=>reject(t.error)})}
+ async function localAll(){const db=await dbp;return await new Promise((resolve,reject)=>{const r=db.transaction('memories').objectStore('memories').getAll();r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}
+ async function jpeg(file){let url=URL.createObjectURL(file);try{const img=new Image();img.src=url;await img.decode();const scale=Math.min(1,2048/Math.max(img.width,img.height));const canvas=document.createElement('canvas');canvas.width=Math.round(img.width*scale);canvas.height=Math.round(img.height*scale);const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);return await new Promise((ok,no)=>canvas.toBlob(b=>b?ok(b):no(Error('image')),'image/jpeg',.90))}finally{URL.revokeObjectURL(url)}}
+ async function save(entry){const prior=records.get(entry.id);let saved=entry;
+ if(entry.photo&&entry.photo!==prior?.photo){const blob=await jpeg(entry.photo);await api('/'+entry.id+'/photo',{method:'PUT',headers:{'Content-Type':'application/octet-stream'},body:blob});saved={...entry,photo:blob,originalName:entry.id+'.jpg',done:true}}
+ else {await api('/'+entry.id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({done:!!entry.done,removePhoto:!entry.photo&&!!prior?.photo})})}
+ records.set(saved.id,saved);try{await localPut({...saved,cloud:true})}catch(e){}
+ }
+ async function removeRecord(id){await api('/'+id,{method:'DELETE'});records.delete(id);try{const db=await dbp;await new Promise((resolve,reject)=>{const t=db.transaction('memories','readwrite');t.objectStore('memories').delete(id);t.oncomplete=resolve;t.onerror=()=>reject(t.error);t.onabort=()=>reject(t.error)})}catch(e){}}
+ async function resetJournal(){if(busy)return;if(!confirm('Apagar TODOS os carimbos e fotos do Modo viagem em todos os aparelhos? Exporte as fotos antes. Esta ação não pode ser desfeita. A foto da capa será mantida.'))return;busy=true;try{await api('',{method:'DELETE'});records.clear();try{const db=await dbp;await new Promise((resolve,reject)=>{const t=db.transaction('memories','readwrite');t.objectStore('memories').clear();t.oncomplete=resolve;t.onerror=()=>reject(t.error);t.onabort=()=>reject(t.error)})}catch(e){}render();status('Registros apagados do álbum compartilhado.')}catch(e){status('Não consegui apagar os registros.')}finally{busy=false}}
+ let oldLocal=[];
+ async function load(){let local=[];try{local=await localAll()}catch(e){}const rows=await (await api('')).json();records.clear();for(let k=0;k<rows.length;k+=4){await Promise.all(rows.slice(k,k+4).map(async r=>{let item={id:r.id,done:r.done,at:r.at,originalName:r.name||r.id+'.jpg',cloud:true};if(r.hasPhoto)item.photo=await (await api('/'+r.id+'/photo')).blob();records.set(r.id,item)}))}oldLocal=local.filter(x=>!x.cloud&&x.photo&&!records.get(x.id)?.photo);loaded=true}
+ async function importLocal(){if(busy||!oldLocal.length)return;if(!confirm('Enviar as fotos antigas deste aparelho para o álbum compartilhado?'))return;busy=true;try{for(const x of oldLocal){if(!records.get(x.id)?.photo)await save(x)}oldLocal=[];render();status('Fotos antigas enviadas para o álbum.')}catch(e){status('Não consegui enviar todas as fotos. Tente novamente.')}finally{busy=false}}
  const panel=el('section','mem-panel');panel.setAttribute('role','dialog');panel.setAttribute('aria-label','Diário de viagem');document.body.append(panel);
  const home=document.getElementById('home'), passport=home?.querySelector('.passport');if(!passport)return;
  const launch=el('div','memory-launch');launch.append(button('📸 Modo viagem — registrar aventuras',()=>open(0),'mem-primary'));passport.after(launch);
- async function open(d){tab=d;panel.classList.add('active');document.body.style.overflow='hidden';try{if(!loaded)await load();render();panel.scrollTop=0}catch(e){panel.replaceChildren(button('← Voltar',close),el('p','','Não foi possível abrir o diário neste navegador. Use Safari ou Chrome e permita o armazenamento local.'))}}
+ async function open(d){tab=d;panel.classList.add('active');document.body.style.overflow='hidden';try{await load();render();panel.scrollTop=0}catch(e){panel.replaceChildren(button('← Voltar',close),el('p','','Não foi possível acessar o álbum. Confira a conexão e tente novamente.'))}}
  function close(){panel.classList.remove('active');document.body.style.overflow='';urls.forEach(URL.revokeObjectURL);urls=[]}
  function status(msg){const s=panel.querySelector('.mem-status');if(s)s.textContent=msg}
  function download(blob,name){const u=URL.createObjectURL(blob),a=el('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)}
  function filename(e,r){const ext=(r.photo.type||'').includes('png')?'png':(r.photo.type||'').includes('webp')?'webp':(r.photo.type||'').includes('heic')?'heic':(r.photo.type||'').includes('heif')?'heif':(r.photo.type||'').includes('jpeg')?'jpg':(r.originalName||'').split('.').pop().replace(/[^a-z0-9]/gi,'').slice(0,8)||'jpg';return e.id+'-'+e.name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/gi,'-').toLowerCase()+'.'+ext}
- async function register(e,file){if(!file||busy)return;if(file.size>35*1024*1024){status('Foto muito grande. Selecione uma de até 35 MB.');return}busy=true;try{await save({id:e.id,done:true,photo:file,originalName:file.name,at:new Date().toISOString()});render();status('Carimbo conquistado! Foto guardada neste aparelho.');}catch(err){status('Não foi possível guardar. Confira o espaço disponível e tente novamente.')}finally{busy=false}}
+ async function register(e,file){if(!file||busy)return;if(file.size>35*1024*1024){status('Foto muito grande. Selecione uma de até 35 MB.');return}busy=true;try{await save({id:e.id,done:true,photo:file,originalName:file.name,at:new Date().toISOString()});render();status('Carimbo conquistado! Foto guardada no álbum compartilhado.');}catch(err){status('Não foi possível guardar. Confira o espaço disponível e tente novamente.')}finally{busy=false}}
  function render(){
  urls.forEach(URL.revokeObjectURL);urls=[];panel.replaceChildren();
  const top=el('div','mem-top');top.append(button('← Voltar ao roteiro',close),el('span','mem-note','PASSAPORTE • MODO VIAGEM'));panel.append(top,el('h2','','Meu diário de aventuras'),el('p','','Marque cada descoberta e registre uma foto para colar no passaporte impresso.'));
@@ -153,9 +145,9 @@ const adventureJournalUI = `<style>
  const mark=el('label','mem-mark'),check=el('input');check.type='checkbox';check.checked=!!rec?.done;check.onchange=async()=>{try{await save({...rec,id:e.id,done:check.checked});render()}catch(err){check.checked=!check.checked;status('Não foi possível salvar.')}};mark.append(check,document.createTextNode('Fiz essa aventura!'));card.append(mark);
  const actions=el('div','mem-actions');for(const [label,cam] of [['📷 Tirar foto',true],['Escolher foto',false]]){const l=el('label','mem-btn',label),f=el('input');f.type='file';f.accept='image/*';if(cam)f.setAttribute('capture','environment');f.onchange=()=>register(e,f.files?.[0]);l.append(f);actions.append(l)}
  if(rec?.photo){actions.append(button('Salvar foto',()=>download(rec.photo,filename(e,rec))),button('Remover foto',async()=>{if(!confirm('Remover a foto deste carimbo?'))return;try{await save({id:e.id,done:rec.done});render()}catch{status('Não consegui remover a foto.')}}))}
- if(rec&&(rec.done||rec.photo)){actions.append(button('Apagar registro',async()=>{if(busy||!confirm('Apagar este carimbo e sua foto neste aparelho?'))return;busy=true;try{await removeRecord(e.id);render();status('Registro apagado.')}catch(err){status('Não consegui apagar o registro.')}finally{busy=false}}))}card.append(actions);grid.append(card)});panel.append(grid);
+ if(rec&&(rec.done||rec.photo)){actions.append(button('Apagar registro',async()=>{if(busy||!confirm('Apagar este carimbo e sua foto em todos os aparelhos?'))return;busy=true;try{await removeRecord(e.id);render();status('Registro apagado.')}catch(err){status('Não consegui apagar o registro.')}finally{busy=false}}))}card.append(actions);grid.append(card)});panel.append(grid);
  const msg=el('p','mem-status');msg.setAttribute('role','status');panel.append(msg);
- const exp=el('div','mem-export');const b=button('⬇ Exportar todas as fotos (.zip)',exportZip,'mem-primary');b.disabled=!entries.some(e=>records.get(e.id)?.photo);exp.append(b);const reset=button('Limpar todos os registros',resetJournal);reset.disabled=!records.size;exp.append(reset);panel.append(exp,el('p','mem-note','As fotos e os carimbos ficam no navegador deste aparelho, não no servidor. Escolha um celular principal e exporte as fotos após cada dia e antes de o roteiro sair do ar. Não limpe os dados do navegador. Se usar outro aparelho, envie as fotos para o celular principal e selecione-as no carimbo certo.'));
+ const exp=el('div','mem-export');const b=button('⬇ Exportar todas as fotos (.zip)',exportZip,'mem-primary');b.disabled=!entries.some(e=>records.get(e.id)?.photo);exp.append(b);const reset=button('Limpar todos os registros',resetJournal);reset.disabled=!records.size;exp.append(reset);exp.append(button('Atualizar álbum',async()=>{try{await load();render();status('Álbum atualizado.')}catch(e){status('Não consegui atualizar.')}}));if(oldLocal.length)exp.append(button('Importar fotos antigas deste aparelho',importLocal));panel.append(exp,el('p','mem-note','Fotos e carimbos ficam no álbum privado compartilhado. Reabra o Modo viagem para atualizar os registros de outros aparelhos. Guarde também os originais na galeria e exporte o ZIP como cópia de segurança.'));
  }
  const table=Uint32Array.from({length:256},(_,i)=>{for(let j=0;j<8;j++)i=i&1?0xedb88320^(i>>>1):i>>>1;return i>>>0});
  function crc(a){let n=0xffffffff;for(const x of a)n=table[(n^x)&255]^(n>>>8);return (n^0xffffffff)>>>0}
@@ -187,10 +179,10 @@ const familyResetUI = `<style>
 })();
 </script>`;
 
-app.get(['/', '/index.html', '/tablet', '/tablet.html'], (req, res, next) => {
-  if (!henzoEnabled()) return next();
+app.get(['/', '/index.html', '/tablet', '/tablet.html','/henzo'], (req, res, next) => {
+  if (req.path === '/henzo' ? !familyAlbumEnabled() : !henzoEnabled()) return next();
   henzoHeaders(res);
-  if (!henzoAuthorized(req)) return henzoGate(res, false, req.path.startsWith('/tablet') ? '/tablet' : '/');
+  if (!henzoAuthorized(req)) return henzoGate(res, false, req.path === '/henzo' ? '/henzo' : req.path.startsWith('/tablet') ? '/tablet' : '/');
   res.type('html').send(process.env.HENZO_PREVIEW_HTML.replace('</body>', familyPortraitUI + adventureJournalUI + familyResetUI + '</body>'));
 });
 
