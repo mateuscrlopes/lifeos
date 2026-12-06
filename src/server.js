@@ -129,6 +129,8 @@ const adventureJournalUI = `<style>
  function el(tag,cls,txt){const x=document.createElement(tag);if(cls)x.className=cls;if(txt!==undefined)x.textContent=txt;return x}
  function button(txt,fn,cls){const b=el('button',cls,txt);b.type='button';b.onclick=fn;return b}
  async function save(entry){const db=await dbp;await new Promise((resolve,reject)=>{const t=db.transaction('memories','readwrite');t.objectStore('memories').put(entry);t.oncomplete=resolve;t.onerror=()=>reject(t.error);t.onabort=()=>reject(t.error)});records.set(entry.id,entry)}
+ async function removeRecord(id){const db=await dbp;await new Promise((resolve,reject)=>{const t=db.transaction('memories','readwrite');t.objectStore('memories').delete(id);t.oncomplete=resolve;t.onerror=()=>reject(t.error);t.onabort=()=>reject(t.error)});records.delete(id)}
+ async function resetJournal(){if(busy)return;if(!confirm('Apagar TODOS os carimbos e fotos do Modo viagem neste aparelho? Exporte as fotos antes, se quiser guardá-las. Esta ação não pode ser desfeita.'))return;busy=true;try{const db=await dbp;await new Promise((resolve,reject)=>{const t=db.transaction('memories','readwrite');t.objectStore('memories').clear();t.oncomplete=resolve;t.onerror=()=>reject(t.error);t.onabort=()=>reject(t.error)});records.clear();render();status('Registros do Modo viagem apagados neste aparelho.')}catch(e){status('Não consegui apagar os registros.')}finally{busy=false}}
  async function load(){const db=await dbp;const arr=await new Promise((resolve,reject)=>{const r=db.transaction('memories').objectStore('memories').getAll();r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});arr.forEach(x=>records.set(x.id,x));loaded=true}
  const panel=el('section','mem-panel');panel.setAttribute('role','dialog');panel.setAttribute('aria-label','Diário de viagem');document.body.append(panel);
  const home=document.getElementById('home'), passport=home?.querySelector('.passport');if(!passport)return;
@@ -151,9 +153,9 @@ const adventureJournalUI = `<style>
  const mark=el('label','mem-mark'),check=el('input');check.type='checkbox';check.checked=!!rec?.done;check.onchange=async()=>{try{await save({...rec,id:e.id,done:check.checked});render()}catch(err){check.checked=!check.checked;status('Não foi possível salvar.')}};mark.append(check,document.createTextNode('Fiz essa aventura!'));card.append(mark);
  const actions=el('div','mem-actions');for(const [label,cam] of [['📷 Tirar foto',true],['Escolher foto',false]]){const l=el('label','mem-btn',label),f=el('input');f.type='file';f.accept='image/*';if(cam)f.setAttribute('capture','environment');f.onchange=()=>register(e,f.files?.[0]);l.append(f);actions.append(l)}
  if(rec?.photo){actions.append(button('Salvar foto',()=>download(rec.photo,filename(e,rec))),button('Remover foto',async()=>{if(!confirm('Remover a foto deste carimbo?'))return;try{await save({id:e.id,done:rec.done});render()}catch{status('Não consegui remover a foto.')}}))}
- card.append(actions);grid.append(card)});panel.append(grid);
+ if(rec&&(rec.done||rec.photo)){actions.append(button('Apagar registro',async()=>{if(busy||!confirm('Apagar este carimbo e sua foto neste aparelho?'))return;busy=true;try{await removeRecord(e.id);render();status('Registro apagado.')}catch(err){status('Não consegui apagar o registro.')}finally{busy=false}}))}card.append(actions);grid.append(card)});panel.append(grid);
  const msg=el('p','mem-status');msg.setAttribute('role','status');panel.append(msg);
- const exp=el('div','mem-export');const b=button('⬇ Exportar todas as fotos (.zip)',exportZip,'mem-primary');b.disabled=!entries.some(e=>records.get(e.id)?.photo);exp.append(b);panel.append(exp,el('p','mem-note','As fotos e os carimbos ficam no navegador deste aparelho, não no servidor. Escolha um celular principal e exporte as fotos após cada dia e antes de o roteiro sair do ar. Não limpe os dados do navegador. Se usar outro aparelho, envie as fotos para o celular principal e selecione-as no carimbo certo.'));
+ const exp=el('div','mem-export');const b=button('⬇ Exportar todas as fotos (.zip)',exportZip,'mem-primary');b.disabled=!entries.some(e=>records.get(e.id)?.photo);exp.append(b);const reset=button('Limpar todos os registros',resetJournal);reset.disabled=!records.size;exp.append(reset);panel.append(exp,el('p','mem-note','As fotos e os carimbos ficam no navegador deste aparelho, não no servidor. Escolha um celular principal e exporte as fotos após cada dia e antes de o roteiro sair do ar. Não limpe os dados do navegador. Se usar outro aparelho, envie as fotos para o celular principal e selecione-as no carimbo certo.'));
  }
  const table=Uint32Array.from({length:256},(_,i)=>{for(let j=0;j<8;j++)i=i&1?0xedb88320^(i>>>1):i>>>1;return i>>>0});
  function crc(a){let n=0xffffffff;for(const x of a)n=table[(n^x)&255]^(n>>>8);return (n^0xffffffff)>>>0}
@@ -167,11 +169,29 @@ const adventureJournalUI = `<style>
 })();
 </script>`;
 
+
+const familyResetUI = `<style>
+.family-reset{background:transparent;color:#8b5141;font-size:13px;font-weight:700;border:1px solid #d9c5b4;border-radius:12px;padding:9px 14px;cursor:pointer}.family-reset:hover{background:#f4e6d8}
+</style><script>
+(function(){
+ if(typeof done==='undefined'||typeof openDay!=='function'||typeof renderHome!=='function')return;
+ function resetButton(label,fn){const b=document.createElement('button');b.type='button';b.className='family-reset';b.textContent=label;b.onclick=fn;return b}
+ function persist(next){try{localStorage.setItem('henzo-passaporte-2026',JSON.stringify(next));done=next;return true}catch(e){alert('Não consegui salvar a alteração neste navegador.');return false}}
+ const originalRender=renderHome;
+ renderHome=function(){originalRender();const b=document.getElementById('reset-preview-chapters');if(b)b.hidden=!done.length;};
+ const passport=document.querySelector('#home .passport');
+ if(passport){const box=document.createElement('div');box.style.cssText='display:flex;justify-content:flex-end;margin:8px 0';const b=resetButton('Zerar carimbos dos capítulos',()=>{if(!done.length)return;if(!confirm('Zerar os carimbos de visualização dos quatro capítulos neste aparelho? As fotos e registros do Modo viagem serão mantidos.'))return;if(persist([]))renderHome()});b.id='reset-preview-chapters';b.hidden=!done.length;box.append(b);passport.after(box)}
+ const originalOpen=openDay;
+ openDay=function(i){originalOpen(i);const finish=document.querySelector('#detail .finish'),complete=document.getElementById('complete');if(!finish||!complete)return;const undo=resetButton('Desfazer carimbo deste dia',()=>{if(!done.includes(i))return;if(!confirm('Desfazer o carimbo deste capítulo? As fotos do Modo viagem não serão alteradas.'))return;if(persist(done.filter(x=>x!==i))){complete.textContent='Carimbar meu passaporte ✦';undo.hidden=true}});undo.hidden=!done.includes(i);finish.append(undo);complete.addEventListener('click',()=>{undo.hidden=!done.includes(i)})};
+ renderHome();
+})();
+</script>`;
+
 app.get(['/', '/index.html', '/tablet', '/tablet.html'], (req, res, next) => {
   if (!henzoEnabled()) return next();
   henzoHeaders(res);
   if (!henzoAuthorized(req)) return henzoGate(res, false, req.path.startsWith('/tablet') ? '/tablet' : '/');
-  res.type('html').send(process.env.HENZO_PREVIEW_HTML.replace('</body>', familyPortraitUI + adventureJournalUI + '</body>'));
+  res.type('html').send(process.env.HENZO_PREVIEW_HTML.replace('</body>', familyPortraitUI + adventureJournalUI + familyResetUI + '</body>'));
 });
 
 app.use(express.static('public', {
