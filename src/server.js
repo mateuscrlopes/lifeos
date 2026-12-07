@@ -46,7 +46,7 @@ function henzoAuthorized(req) {
 }
 function henzoGate(res, error = false, dest = '/') {
   henzoHeaders(res);
-  res.status(error ? 401 : 200).type('html').send(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow,noarchive"><meta name="theme-color" content="#17384b"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=4"><link rel="icon" href="/favicon.ico?v=4"><title>LifeOS</title><style>*{box-sizing:border-box}body{margin:0;min-height:100dvh;display:grid;place-items:center;background:radial-gradient(ellipse at 85% 10%,#317d86,#17384b 55%,#102c40);color:#fff;font:16px/1.5 system-ui,sans-serif;padding:20px}.card{max-width:440px;width:100%;padding:34px;background:#fff9ec;color:#17384b;border-radius:28px;box-shadow:0 20px 80px #071b2a66}.eyebrow{font-size:11px;letter-spacing:.16em;font-weight:800;color:#45736e}h1{font-size:clamp(50px,12vw,76px);letter-spacing:-.07em;line-height:.95;margin:16px 0}h1 em{font-style:normal;color:#ad7023}input,button{font:inherit;width:100%;padding:15px;border-radius:13px}input{border:1px solid #aab8b2;letter-spacing:.2em;text-align:center}button{border:0;background:#f5c665;color:#17384b;font-weight:850;margin-top:10px;cursor:pointer}small{display:block;color:#52686e;margin-top:15px}label{font-weight:700;display:block;margin:20px 0 6px}.error{color:#ab322e}</style></head><body><main class="card"><span class="eyebrow">✦ PASSAPORTE DE AVENTURAS</span><h1>Henzo<br><em>no Rio!</em></h1><p>Uma surpresa cheia de descobertas espera por você. Vamos abrir seu passaporte?</p><form method="post" action="/henzo/entrar"><input type="hidden" name="dest" value="${dest}"><label for="code">Código da família</label><input id="code" name="code" inputmode="numeric" autocomplete="off" maxlength="8" required placeholder="••••••••">${error?'<p class="error">Código incorreto. Confira com o Mat ou o Gustavo.</p>':''}<button>Começar aventura →</button></form><small>Uma página especial e temporária, preparada com carinho.</small></main></body></html>`);
+  res.status(error ? 401 : 200).type('html').send(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow,noarchive"><meta name="theme-color" content="#17384b"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=4"><link rel="icon" href="/favicon.ico?v=4"><title>LifeOS</title><style>*{box-sizing:border-box}body{margin:0;min-height:100dvh;display:grid;place-items:center;background:radial-gradient(ellipse at 85% 10%,#317d86,#17384b 55%,#102c40);color:#fff;font:16px/1.5 system-ui,sans-serif;padding:20px}.card{max-width:440px;width:100%;padding:34px;background:#fff9ec;color:#17384b;border-radius:28px;box-shadow:0 20px 80px #071b2a66}.eyebrow{font-size:11px;letter-spacing:.16em;font-weight:800;color:#45736e}h1{font-size:clamp(50px,12vw,76px);letter-spacing:-.07em;line-height:.95;margin:16px 0}h1 em{font-style:normal;color:#ad7023}input,button{font:inherit;width:100%;padding:15px;border-radius:13px}input{border:1px solid #aab8b2;letter-spacing:.2em;text-align:center}button{border:0;background:#f5c665;color:#17384b;font-weight:850;margin-top:10px;cursor:pointer}small{display:block;color:#52686e;margin-top:15px}label{font-weight:700;display:block;margin:20px 0 6px}.error{color:#ab322e}</style></head><body><main class="card"><span class="eyebrow">✦ PASSAPORTE DE AVENTURAS</span><h1>Henzo<br><em>no Rio!</em></h1><p>Uma surpresa cheia de descobertas espera por você. Vamos abrir seu passaporte?</p><form method="post" action="/henzo/entrar"><input type="hidden" name="dest" value="${dest}"><label for="code">Código da família</label><input id="code" name="code" inputmode="numeric" autocomplete="off" maxlength="8" required placeholder="••••••••">${error?'<p class="error">Código incorreto. Confira com o Mat ou o Ghustavo.</p>':''}<button>Começar aventura →</button></form><small>Uma página especial e temporária, preparada com carinho.</small></main></body></html>`);
 }
 app.post('/henzo/entrar', express.urlencoded({ extended: false, limit: '2kb' }), (req, res) => {
   if (!familyAlbumEnabled()) return res.redirect(303, '/');
@@ -179,11 +179,33 @@ const familyResetUI = `<style>
 })();
 </script>`;
 
+const familyMotionUI = `<style>
+@keyframes familyPortraitFloat{0%,100%{transform:translateY(0) rotate(3deg)}50%{transform:translateY(-5px) rotate(2deg)}}
+@keyframes familySparkleFloat{0%,100%{transform:translateY(0) scale(.9);opacity:.55}50%{transform:translateY(-8px) scale(1.1);opacity:1}}
+@media(prefers-reduced-motion:no-preference){
+.hero .family-portrait.visible{animation:familyPortraitFloat 5s ease-in-out infinite}
+.family-sparkle{animation:familySparkleFloat 4s ease-in-out infinite}
+.memory-launch button,.mem-panel button{transition:transform .18s ease,background-color .18s ease}
+.memory-launch button:active,.mem-panel button:active{transform:scale(.97)}
+}
+.family-sparkle{position:absolute;pointer-events:none;z-index:0;color:#f5c665;font-size:22px;line-height:1;user-select:none}
+</style><script>
+(function(){
+ const hero=document.getElementById('hero');
+ if(hero){
+ if(getComputedStyle(hero).position==='static')hero.style.position='relative';
+ [['8%','12%','0s'],['87%','18%','-1.4s'],['76%','83%','-2.6s']].forEach(([x,y,delay])=>{const star=document.createElement('span');star.className='family-sparkle';star.setAttribute('aria-hidden','true');star.textContent='✦';star.style.left=x;star.style.top=y;star.style.animationDelay=delay;hero.append(star)});
+ }
+ function prepare(root){const imgs=root.matches?.('img')?[root]:root.querySelectorAll?.('img')||[];for(const img of imgs){if(!img.hasAttribute('decoding'))img.decoding='async';if(!img.closest('#hero')&&!img.hasAttribute('loading')&&img.getBoundingClientRect().top>innerHeight*1.3)img.loading='lazy'}}
+ prepare(document);const observer=new MutationObserver(records=>{for(const record of records)for(const node of record.addedNodes)if(node.nodeType===1)prepare(node)});observer.observe(document.body,{childList:true,subtree:true});
+})();
+</script>`;
+
 app.get(['/', '/index.html', '/tablet', '/tablet.html','/henzo'], (req, res, next) => {
   if (req.path === '/henzo' ? !familyAlbumEnabled() : !henzoEnabled()) return next();
   henzoHeaders(res);
   if (!henzoAuthorized(req)) return henzoGate(res, false, req.path === '/henzo' ? '/henzo' : req.path.startsWith('/tablet') ? '/tablet' : '/');
-  res.type('html').send(process.env.HENZO_PREVIEW_HTML.replace('</body>', familyPortraitUI + adventureJournalUI + familyResetUI + '</body>'));
+  res.type('html').send(process.env.HENZO_PREVIEW_HTML.replace(/\bGustavo\b/g, 'Ghustavo').replace('</body>', familyPortraitUI + adventureJournalUI + familyResetUI + familyMotionUI + '</body>'));
 });
 
 app.use(express.static('public', {
