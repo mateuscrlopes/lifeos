@@ -1,6 +1,7 @@
 // server.js — LifeOS v0.36.1 + Gumate Lab
 import express from 'express';
 import { registerFamilyAlbum } from './family-album.js';
+import { Script } from 'node:vm';
 import { config } from './config.js';
 import { testarConexao } from './supabase.js';
 import { registrarRotasAtalhos } from './atalhos.js';
@@ -214,17 +215,21 @@ function patchedFamilyPreview(html) {
           !pair[0] || !result.includes(pair[0])) throw Error('patch does not match');
       result = result.replace(pair[0], () => pair[1]);
     }
+    for (const match of result.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script\s*>/gi)) new Script(match[1]);
+    console.info('Family preview: private edits applied and inline scripts parsed (' + patches.length + ' edits).');
     return result;
   } catch {
     console.error('Family preview patch could not be applied; original retained.');
     return html;
   }
 }
+const familyPreviewHTML = patchedFamilyPreview(process.env.HENZO_PREVIEW_HTML || '');
+
 app.get(['/', '/index.html', '/tablet', '/tablet.html','/henzo'], (req, res, next) => {
   if (req.path === '/henzo' ? !familyAlbumEnabled() : !henzoEnabled()) return next();
   henzoHeaders(res);
   if (!henzoAuthorized(req)) return henzoGate(res, false, req.path === '/henzo' ? '/henzo' : req.path.startsWith('/tablet') ? '/tablet' : '/');
-  res.type('html').send(patchedFamilyPreview(process.env.HENZO_PREVIEW_HTML).replace(/\bGustavo\b/g, 'Ghustavo').replace('</body>', familyPortraitUI + adventureJournalUI + familyResetUI + familyMotionUI + '</body>'));
+  res.type('html').send(familyPreviewHTML.replace(/\bGustavo\b/g, 'Ghustavo').replace('</body>', familyPortraitUI + adventureJournalUI + familyResetUI + familyMotionUI + '</body>'));
 });
 
 app.use(express.static('public', {
