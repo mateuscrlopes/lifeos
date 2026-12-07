@@ -202,6 +202,28 @@ const familyMotionUI = `<style>
 })();
 </script>`;
 
+// Keep chapter covers full-width on every viewport, including landscape tablets.
+const familyChapterCoverUI = `<style id="family-chapter-cover-fix">
+#home .days > .day:nth-child(-n+3){
+  display:flex!important;flex-direction:column!important;align-items:stretch!important;
+  width:100%;min-width:0;overflow:hidden;
+}
+#home .days > .day:nth-child(-n+3) > .pic{
+  position:relative;box-sizing:border-box;align-self:stretch!important;
+  width:100%!important;min-width:0!important;max-width:none!important;
+  height:auto!important;min-height:0!important;max-height:none!important;
+  aspect-ratio:16 / 9;flex:0 0 auto!important;
+  background-size:cover!important;background-position:center!important;
+}
+#home .days > .day:nth-child(-n+3) > .pic > img{
+  display:block;width:100%;height:100%;object-fit:cover;
+}
+#home .days > .day:nth-child(-n+3) > .day-copy{
+  box-sizing:border-box;width:100%!important;min-width:0;max-width:none!important;
+  align-self:stretch;flex:1 1 auto;
+}
+</style>`;
+
 // Private preview content stays in the hosting environment. Apply an atomic set of
 // literal edits; an invalid or stale patch never leaves partially changed HTML.
 function patchedFamilyPreview(html) {
@@ -229,7 +251,7 @@ app.get(['/', '/index.html', '/tablet', '/tablet.html','/henzo'], (req, res, nex
   if (req.path === '/henzo' ? !familyAlbumEnabled() : !henzoEnabled()) return next();
   henzoHeaders(res);
   if (!henzoAuthorized(req)) return henzoGate(res, false, req.path === '/henzo' ? '/henzo' : req.path.startsWith('/tablet') ? '/tablet' : '/');
-  res.type('html').send(familyPreviewHTML.replace(/\bGustavo\b/g, 'Ghustavo').replace('</body>', familyPortraitUI + adventureJournalUI + familyResetUI + familyMotionUI + '</body>'));
+  res.type('html').send(familyPreviewHTML.replace(/\bGustavo\b/g, 'Ghustavo').replace('</body>', familyPortraitUI + adventureJournalUI + familyResetUI + familyMotionUI + familyChapterCoverUI + '</body>'));
 });
 
 app.use(express.static('public', {
