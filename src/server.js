@@ -105,7 +105,7 @@ const adventureJournalUI = `<style>
  if(typeof data==='undefined'||!Array.isArray(data))return;
  const selections=[[3,4,6,7,9,10,11],[1,2,5,7,8,9],[2,5,6,9,10,11],[4]];
  const labels=[['Barca','Submarino','CCBB','VLT e Uruguaiana','Planetário','Lagoa Rodrigo de Freitas','Árvore da Lagoa'],['Ponte Rio–Niterói','BioParque','AquaRio','Roda-gigante','Metrô','Play City'],['Fortaleza','Centro EcoCultural','Parque Orla Piratininga','Parque natalino','Campo de São Bento','Surpresa de Natal'],['Museu do Amanhã']];
- const entries=selections.flatMap((arr,d)=>arr.map((j,k)=>({id:String(d+1)+'-'+String(k+1).padStart(2,'0'),day:d,name:labels[d][k],icon:data[d].stops[j]?.[1]||'✦'})));
+ const entries=selections.flatMap((arr,d)=>arr.map((j,k)=>({id:String(d+1)+'-'+String(k+1).padStart(2,'0'),day:d,name:data[d].optional&&data[d].journalLabel?data[d].journalLabel:labels[d][k],optional:!!data[d].optional,icon:data[d].stops[data[d].optional?0:j]?.[1]||'✦'})));
  const dbp=new Promise((resolve,reject)=>{const r=indexedDB.open('family-adventure-memories-v1',1);r.onupgradeneeded=()=>r.result.createObjectStore('memories',{keyPath:'id'});r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});
  const records=new Map(); let tab=0, urls=[], loaded=false, busy=false;
  function el(tag,cls,txt){const x=document.createElement(tag);if(cls)x.className=cls;if(txt!==undefined)x.textContent=txt;return x}
@@ -136,8 +136,8 @@ const adventureJournalUI = `<style>
  function render(){
  urls.forEach(URL.revokeObjectURL);urls=[];panel.replaceChildren();
  const top=el('div','mem-top');top.append(button('← Voltar ao roteiro',close),el('span','mem-note','PASSAPORTE • MODO VIAGEM'));panel.append(top,el('h2','','Meu diário de aventuras'),el('p','','Marque cada descoberta e registre uma foto para colar no passaporte impresso.'));
- const n=entries.filter(e=>records.get(e.id)?.done).length,p=el('div','mem-progress'),i=el('i');i.style.width=(100*n/entries.length)+'%';p.append(i);panel.append(el('p','mem-mark',n+' de '+entries.length+' carimbos conquistados'),p);
- const tabs=el('div','mem-tabs');data.forEach((d,i)=>{let b=button(d.day,()=>{tab=i;render()});b.setAttribute('aria-pressed',String(tab===i));tabs.append(b)});panel.append(tabs);
+ const required=entries.filter(e=>!e.optional),n=required.filter(e=>records.get(e.id)?.done).length,bonus=entries.filter(e=>e.optional&&records.get(e.id)?.done).length,p=el('div','mem-progress'),i=el('i');i.style.width=(100*n/Math.max(1,required.length))+'%';p.append(i);panel.append(el('p','mem-mark',n+' de '+required.length+' carimbos conquistados'+(bonus?' + bônus!':'')),p);
+ const tabs=el('div','mem-tabs');data.forEach((d,i)=>{let b=button(d.day+(d.optional?' • Bônus':''),()=>{tab=i;render()});b.setAttribute('aria-pressed',String(tab===i));tabs.append(b)});panel.append(tabs);
  const grid=el('div','mem-grid');entries.filter(e=>e.day===tab).forEach(e=>{
  const rec=records.get(e.id),card=el('article','mem-card'),pic=el('div','mem-picture',e.icon);
  if(rec?.photo){const u=URL.createObjectURL(rec.photo);urls.push(u);const img=el('img');img.alt='Foto de '+e.name;img.src=u;img.onerror=()=>img.remove();pic.append(img)}
@@ -172,9 +172,9 @@ const familyResetUI = `<style>
  const originalRender=renderHome;
  renderHome=function(){originalRender();const b=document.getElementById('reset-preview-chapters');if(b)b.hidden=!done.length;};
  const passport=document.querySelector('#home .passport');
- if(passport){const box=document.createElement('div');box.style.cssText='display:flex;justify-content:flex-end;margin:8px 0';const b=resetButton('Zerar carimbos dos capítulos',()=>{if(!done.length)return;if(!confirm('Zerar os carimbos de visualização dos quatro capítulos neste aparelho? As fotos e registros do Modo viagem serão mantidos.'))return;if(persist([]))renderHome()});b.id='reset-preview-chapters';b.hidden=!done.length;box.append(b);passport.after(box)}
+ if(passport){const box=document.createElement('div');box.style.cssText='display:flex;justify-content:flex-end;margin:8px 0';const b=resetButton('Zerar carimbos dos capítulos',()=>{if(!done.length)return;if(!confirm('Zerar os carimbos de visualização dos capítulos neste aparelho? As fotos e registros do Modo viagem serão mantidos.'))return;if(persist([]))renderHome()});b.id='reset-preview-chapters';b.hidden=!done.length;box.append(b);passport.after(box)}
  const originalOpen=openDay;
- openDay=function(i){originalOpen(i);const finish=document.querySelector('#detail .finish'),complete=document.getElementById('complete');if(!finish||!complete)return;const undo=resetButton('Desfazer carimbo deste dia',()=>{if(!done.includes(i))return;if(!confirm('Desfazer o carimbo deste capítulo? As fotos do Modo viagem não serão alteradas.'))return;if(persist(done.filter(x=>x!==i))){complete.textContent='Carimbar meu passaporte ✦';undo.hidden=true}});undo.hidden=!done.includes(i);finish.append(undo);complete.addEventListener('click',()=>{undo.hidden=!done.includes(i)})};
+ openDay=function(i){originalOpen(i);const finish=document.querySelector('#detail .finish'),complete=document.getElementById('complete');if(!finish||!complete)return;const undo=resetButton('Desfazer carimbo deste dia',()=>{if(!done.includes(i))return;if(!confirm('Desfazer o carimbo deste capítulo? As fotos do Modo viagem não serão alteradas.'))return;if(persist(done.filter(x=>x!==i))){complete.textContent=data[i]?.optional?'Carimbar aventura bônus ✦':'Carimbar meu passaporte ✦';undo.hidden=true}});undo.hidden=!done.includes(i);finish.append(undo);complete.addEventListener('click',()=>{undo.hidden=!done.includes(i)})};
  renderHome();
 })();
 </script>`;
@@ -201,11 +201,30 @@ const familyMotionUI = `<style>
 })();
 </script>`;
 
+// Private preview content stays in the hosting environment. Apply an atomic set of
+// literal edits; an invalid or stale patch never leaves partially changed HTML.
+function patchedFamilyPreview(html) {
+  if (!process.env.HENZO_PREVIEW_PATCHES) return html;
+  try {
+    const patches = JSON.parse(process.env.HENZO_PREVIEW_PATCHES);
+    if (!Array.isArray(patches) || patches.length > 100) throw Error('invalid patches');
+    let result = html;
+    for (const pair of patches) {
+      if (!Array.isArray(pair) || pair.length !== 2 || pair.some(x => typeof x !== 'string') ||
+          !pair[0] || !result.includes(pair[0])) throw Error('patch does not match');
+      result = result.replace(pair[0], () => pair[1]);
+    }
+    return result;
+  } catch {
+    console.error('Family preview patch could not be applied; original retained.');
+    return html;
+  }
+}
 app.get(['/', '/index.html', '/tablet', '/tablet.html','/henzo'], (req, res, next) => {
   if (req.path === '/henzo' ? !familyAlbumEnabled() : !henzoEnabled()) return next();
   henzoHeaders(res);
   if (!henzoAuthorized(req)) return henzoGate(res, false, req.path === '/henzo' ? '/henzo' : req.path.startsWith('/tablet') ? '/tablet' : '/');
-  res.type('html').send(process.env.HENZO_PREVIEW_HTML.replace(/\bGustavo\b/g, 'Ghustavo').replace('</body>', familyPortraitUI + adventureJournalUI + familyResetUI + familyMotionUI + '</body>'));
+  res.type('html').send(patchedFamilyPreview(process.env.HENZO_PREVIEW_HTML).replace(/\bGustavo\b/g, 'Ghustavo').replace('</body>', familyPortraitUI + adventureJournalUI + familyResetUI + familyMotionUI + '</body>'));
 });
 
 app.use(express.static('public', {
