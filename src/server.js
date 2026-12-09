@@ -30,11 +30,8 @@ app.use((req, res, next) => {
 // A importação financeira pode receber até 50 e-mails com trechos do corpo.
 // 2 MB mantém o limite controlado e comporta o máximo já aceito pela rota.
 app.use(express.json({ limit: '2mb' }));
-// Temporarily replace only the entry screens for the family adventure.
- // Original HTML, APIs, database and PWA identity remain untouched.
-const henzoUntil = Date.parse('2026-12-15T03:00:00Z');
+// Keep both applications available from the shared entry screen.
 const familyAlbumEnabled = () => Boolean(process.env.HENZO_PREVIEW_HTML && process.env.HENZO_ACCESS_CODE && process.env.HENZO_SESSION_TOKEN);
-const henzoEnabled = () => Date.now() < henzoUntil && process.env.HENZO_PREVIEW_DISABLED !== '1' && familyAlbumEnabled();
 const henzoAccess = process.env.HENZO_ACCESS_CODE;
 const henzoToken = process.env.HENZO_SESSION_TOKEN;
 const henzoAttempts = new Map();
@@ -57,7 +54,7 @@ app.post('/henzo/entrar', express.urlencoded({ extended: false, limit: '2kb' }),
   const key = req.ip;
   const attempts = henzoAttempts.get(key) || { at: now, count: 0 };
   if (attempts.count >= 12) return res.status(429).send('Muitas tentativas. Tente novamente em alguns minutos.');
-  const dest = req.body.dest === '/henzo' || !henzoEnabled() ? '/henzo' : req.body.dest === '/tablet' ? '/tablet' : '/';
+  const dest = '/henzo';
   if (req.body.code !== henzoAccess) {
     attempts.count++; henzoAttempts.set(key, attempts);
     return henzoGate(res, true, dest);
@@ -247,10 +244,27 @@ function patchedFamilyPreview(html) {
 }
 const familyPreviewHTML = patchedFamilyPreview(process.env.HENZO_PREVIEW_HTML || '');
 
-app.get(['/', '/index.html', '/tablet', '/tablet.html','/henzo'], (req, res, next) => {
-  if (req.path === '/henzo' ? !familyAlbumEnabled() : !henzoEnabled()) return next();
+// The entry screen is a launcher, not a replacement for either application.
+function lifeosLauncher(req, res, next) {
+  if (!familyAlbumEnabled() || process.env.HENZO_PREVIEW_DISABLED === '1' || req.query.app === 'lifeos' || typeof req.query.modulo === 'string') return next();
+  const tablet = req.path.startsWith('/tablet');
+  const lifeosUrl = tablet ? '/tablet?app=lifeos' : '/?app=lifeos';
   henzoHeaders(res);
-  if (!henzoAuthorized(req)) return henzoGate(res, false, req.path === '/henzo' ? '/henzo' : req.path.startsWith('/tablet') ? '/tablet' : '/');
+  res.type('html').send(`<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow,noarchive"><meta name="theme-color" content="#17384b"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=4"><link rel="icon" href="/favicon.ico">${tablet ? '<link rel="manifest" href="/tablet-manifest.webmanifest">' : ''}<title>LifeOS</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;background:#f5f2e9;color:#17384b;font:16px/1.45 system-ui,-apple-system,sans-serif;padding:28px}main{width:min(100%,640px)}header{margin-bottom:28px}h1{font-size:clamp(30px,5vw,42px);letter-spacing:-.045em;line-height:1.1;margin:0 0 8px}p{margin:0;color:#52686e}.apps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.app{display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px;padding:24px 10px 20px;background:#fff;border:1px solid #e0e4dc;border-radius:22px;text-decoration:none;color:inherit;min-height:166px;box-shadow:0 5px 20px #17384b0a}.app:focus-visible{outline:3px solid #b98130;outline-offset:4px}.app:active{transform:scale(.98)}.app-icon{width:72px;height:72px;border-radius:19px;display:grid;place-items:center;background:#17384b;color:white;overflow:hidden}.app-icon img{width:100%;height:100%;object-fit:cover}.adventure .app-icon{background:#f3d58b;color:#17384b}.app strong{font-size:17px;letter-spacing:-.02em}.app small{font-size:12px;color:#52686e;line-height:1.3}.app svg{width:44px;height:44px}@media(max-width:340px){body{padding:16px}.apps{gap:8px}.app{padding:16px 6px}.app-icon{width:60px;height:60px}}
+</style></head><body><main><header><h1>Olá! Por onde vamos?</h1><p>Escolha o que você quer acessar.</p></header><nav class="apps" aria-label="Aplicativos">
+<a class="app" href="${lifeosUrl}"><span class="app-icon"><img src="/icon-192.png" alt=""></span><strong>LifeOS</strong><small>Casa, contas e rotina</small></a>
+<a class="app adventure" href="/henzo"><span class="app-icon"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="5" width="30" height="38" rx="4"/><circle cx="24" cy="21" r="9"/><path d="M15 21h18M24 12c-5 5-5 13 0 18 5-5 5-13 0-18M18 35h12"/></svg></span><strong>Henzo no Rio</strong><small>Passaporte de aventuras</small></a>
+</nav></main></body></html>`);
+}
+app.get(['/', '/index.html', '/tablet', '/tablet.html'], lifeosLauncher);
+
+app.get('/henzo', (req, res, next) => {
+  if (!familyAlbumEnabled()) return next();
+  henzoHeaders(res);
+  if (!henzoAuthorized(req)) return henzoGate(res, false, '/henzo');
   res.type('html').send(familyPreviewHTML.replace(/\bGustavo\b/g, 'Ghustavo').replace('</body>', familyPortraitUI + adventureJournalUI + familyResetUI + familyMotionUI + familyChapterCoverUI + '</body>'));
 });
 
