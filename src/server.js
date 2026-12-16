@@ -1,5 +1,6 @@
 // server.js — LifeOS v0.36.1 + Gumate Lab
 import express from 'express';
+import { registrarRotasRetrospectiva } from './annual-celebration.js';
 import { registerFamilyAlbum } from './family-album.js';
 import { Script } from 'node:vm';
 import { config } from './config.js';
@@ -267,6 +268,8 @@ app.get('/henzo', (req, res, next) => {
   if (!henzoAuthorized(req)) return henzoGate(res, false, '/henzo');
   res.type('html').send(familyPreviewHTML.replace(/\bGustavo\b/g, 'Ghustavo').replace('</body>', familyPortraitUI + adventureJournalUI + familyResetUI + familyMotionUI + familyChapterCoverUI + '</body>'));
 });
+
+registrarRotasRetrospectiva(app);
 
 app.use(express.static('public', {
   setHeaders(res, filePath) {
