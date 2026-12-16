@@ -90,6 +90,7 @@ async function bootstrap() {
   await import('./stock-integrity.js?v=1');
 
   // O app é sempre a última unidade funcional a iniciar.
+  await import('./annual-celebration.js?v=1');
   await import('./app.js?v=15');
 
   document.documentElement.dataset.lifeosBoot = 'ready';
