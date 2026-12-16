@@ -1,0 +1,49 @@
+/* Owner exclusivo da retrospectiva anual; isolado do layout do LifeOS. */
+.annual-wrap{--ink:#fff7f3;--accent:#ffbec9;position:fixed;inset:0;z-index:99999;border:0;padding:0;width:100vw;height:100dvh;max-width:none;max-height:none;background:transparent;color:var(--ink);font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;overflow:hidden}
+.annual-wrap::backdrop{background:#100421c9;backdrop-filter:blur(9px)}
+.annual-wrap[open]{display:grid;place-items:center}
+.annual-wrap *{box-sizing:border-box}
+.annual-invite{position:relative;display:flex;flex-direction:column;gap:13px;max-width:440px;width:calc(100% - 38px);max-height:90dvh;overflow:auto;background:linear-gradient(154deg,#402144,#160e28 64%);border:1px solid #fec7e955;border-radius:29px;padding:24px;box-shadow:0 24px 100px #0008;text-align:left}
+.annual-invite img{aspect-ratio:16/10;width:100%;object-fit:cover;border-radius:18px;background:#674157}
+.annual-invite h2,.annual-title{margin:0;line-height:.98;letter-spacing:-.065em;font-weight:850}
+.annual-invite h2{font-size:clamp(42px,10vw,62px)}
+.annual-invite p{margin:0;color:#f9d9e7;font-size:16px;line-height:1.45}
+.annual-kicker{font-size:11px;letter-spacing:.18em;text-transform:uppercase;font-weight:800;color:var(--accent)}
+.annual-btn{appearance:none;border:0;border-radius:100px;background:#ffe1d9;color:#30152c;font-weight:800;padding:15px 22px;font:inherit;font-weight:800;cursor:pointer;min-height:46px}
+.annual-btn:focus-visible,.annual-icon:focus-visible,.annual-launcher:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.annual-btn.subtle{background:transparent;color:#ffdfeb;font-size:14px;padding:10px}
+.annual-story{position:relative;width:100%;height:100%;overflow:hidden;display:flex;flex-direction:column;isolation:isolate;background:var(--scene,#1c102e);transition:background .45s; padding:env(safe-area-inset-top,20px) max(20px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left))}
+.annual-story::before{content:'';position:absolute;z-index:-2;inset:-35%;background:radial-gradient(ellipse at 15% 22%,var(--glow,#8d487a),transparent 38%),radial-gradient(ellipse at 78% 74%,var(--glow2,#6039aa),transparent 34%);animation:annual-drift 12s ease-in-out infinite alternate;opacity:.86}
+.annual-story::after{content:'';position:absolute;z-index:-1;inset:0;background:repeating-linear-gradient(112deg,#fff0 0 3px,#fff1 3px 4px);opacity:.08;pointer-events:none}
+.annual-top{display:flex;align-items:center;gap:10px;z-index:3;margin-top:12px}
+.annual-progress{display:flex;flex:1;gap:4px}
+.annual-progress i{height:3px;flex:1;border-radius:4px;background:#ffffff35}
+.annual-progress i.done{background:#fff}
+.annual-progress i.now{background:var(--accent);box-shadow:0 0 8px var(--accent)}
+.annual-icon{appearance:none;background:#fff1;border:1px solid #fff3;color:#fff;width:44px;height:44px;border-radius:50%;font-size:18px;font-weight:700;display:grid;place-items:center;cursor:pointer}
+.annual-stage{position:relative;flex:1;min-height:0;display:grid;place-items:center;z-index:1;overflow:auto;padding:12px 0}
+.annual-content{width:min(100%,660px);text-align:center;display:flex;flex-direction:column;align-items:center;gap:clamp(9px,2.2vh,20px);animation:annual-enter .68s cubic-bezier(.2,.78,.2,1) both}
+.annual-title{font-size:clamp(36px,9vw,76px);text-wrap:balance}
+.annual-content p{max-width:460px;font-size:clamp(15px,4vw,20px);line-height:1.36;margin:0;text-wrap:pretty;color:#fff7f3e8}
+.annual-metric{font-size:clamp(65px,18vw,155px);line-height:.87;letter-spacing:-.09em;color:var(--accent);font-weight:900;filter:drop-shadow(0 10px 30px #1a002b55);font-variant-numeric:tabular-nums;white-space:nowrap}
+.annual-unit{font-size:clamp(16px,4vw,24px);font-weight:800}
+.annual-hero{width:min(78vw,380px);max-height:35dvh;aspect-ratio:1/1;object-fit:cover;object-position:center;border-radius:24px;box-shadow:0 18px 60px #0007;transform:rotate(-3deg);border:4px solid #ffd7e7}
+.annual-quote{max-width:520px;padding:18px 22px;border-radius:24px 24px 24px 5px;background:#ffffff1d;border:1px solid #ffffff3b;text-align:left;box-shadow:0 10px 35px #05021133;font-size:clamp(18px,4.8vw,30px);font-weight:650;line-height:1.27}
+.annual-quote cite{display:block;margin-top:12px;color:var(--accent);font-size:12px;font-style:normal;letter-spacing:.06em}
+.annual-pair{display:grid;width:100%;max-width:420px;grid-template-columns:1fr 1fr;gap:10px}
+.annual-mini{padding:14px 8px;background:#fff1;border:1px solid #fff2;border-radius:18px;display:flex;flex-direction:column;gap:4px}
+.annual-mini b{font-size:clamp(24px,7vw,38px);font-weight:850;letter-spacing:-.045em;color:var(--accent)}
+.annual-mini span{font-size:13px;color:#fff}
+.annual-orbit{position:absolute;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+.annual-particle{position:absolute;bottom:-80px;color:var(--accent);opacity:0;font-size:var(--size);animation:annual-rise var(--duration) linear var(--delay) infinite;text-shadow:0 0 15px var(--glow);font-weight:700;left:var(--left)}
+.annual-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;z-index:3}
+.annual-footer .annual-btn{flex:1;max-width:240px;margin:auto}
+.annual-count{font-size:11px;letter-spacing:.08em;color:#fff9;min-width:44px;text-align:right}
+.annual-launcher{position:fixed;right:16px;bottom:calc(90px + env(safe-area-inset-bottom));z-index:39;border:1px solid #f5b9ce;color:#3f1c37;background:#ffe4e9;box-shadow:0 8px 28px #351a392b;border-radius:50px;padding:10px 14px;font:700 12px system-ui;cursor:pointer}
+@keyframes annual-rise{0%{transform:translateY(0) rotate(-20deg);opacity:0}12%{opacity:.68}85%{opacity:.35}100%{transform:translateY(-125dvh) rotate(30deg);opacity:0}}
+@keyframes annual-drift{to{transform:translate(8%,4%) rotate(13deg) scale(1.12)}}
+@keyframes annual-enter{from{transform:translateY(24px) scale(.96);opacity:0}to{transform:none;opacity:1}}
+@media(max-height:680px){.annual-content{gap:8px}.annual-title{font-size:clamp(29px,7.5vw,55px)}.annual-metric{font-size:clamp(56px,15vw,110px)}.annual-hero{max-height:24dvh}.annual-content p{font-size:14px}.annual-quote{padding:12px 16px}.annual-mini{padding:8px}}
+@media(prefers-reduced-motion:reduce){.annual-story::before,.annual-content,.annual-particle{animation:none}.annual-story{transition:none}.annual-particle{display:none}}
+
+.annual-content .annual-note{font-size:11px;color:#fff9;margin-top:14px;max-width:310px}
