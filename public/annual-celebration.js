@@ -16,7 +16,7 @@ function close(){cancelAnimationFrame(animation);clearAudio();if(dialog?.open)di
 function cleanup(){activeRequest++;payload=null;userKey='';close();launcher?.remove();launcher=null;}
 function showLauncher(){if(!payload||launcher)return;launcher=button('annual-launcher','♡ '+payload.title,openInvite);document.body.append(launcher);}
 function initDialog(){if(dialog){dialog.replaceChildren();return dialog;}dialog=$('dialog','annual-wrap');dialog.id=id;dialog.setAttribute('aria-label',payload.title);dialog.addEventListener('cancel',e=>{e.preventDefault();close();});dialog.addEventListener('click',e=>{if(e.target===dialog)close();});document.body.append(dialog);dialog.showModal();return dialog;}
-function pic(cls){const img=$('img',cls);img.alt='Foto de vocês';img.src=payload.photo||'';img.onerror=()=>img.remove();return img;}
+function pic(cls,src=payload.photo){const img=$('img',cls);img.alt='Foto de vocês';img.src=src||'';img.onerror=()=>img.remove();return img;}
 function openInvite(){if(!payload)return;launcher?.remove();launcher=null;const d=initDialog(), c=$('section','annual-invite');c.append($('div','annual-kicker',payload.preview?'LifeOS • Prévia privada':(payload.eyebrow||'LifeOS • Uma história especial')));if(payload.photo)c.append(pic(''));c.append($('h2','',payload.title),$('p','',payload.subtitle),button('annual-btn', 'Começar nossa retrospectiva',()=>{startAudio();index=0;render();}),button('annual-btn subtle','Agora não',()=>{markSeen();close();}));d.append(c);}
 function markSeen(){try{localStorage.setItem(id+':'+userKey+(payload?.preview?':preview':''),'1');}catch{}}
 function counted(el,n){cancelAnimationFrame(animation);if(matchMedia('(prefers-reduced-motion: reduce)').matches){el.textContent=nf.format(n);return;}
@@ -30,7 +30,7 @@ function render(){
  const sound=button('annual-icon',mute?'♪̸':'♪',()=>toggleSound(sound),mute?'Ativar som':'Silenciar som');sound.setAttribute('aria-pressed',String(mute));top.append(progress,sound,button('annual-icon','×',()=>{markSeen();close();},'Fechar retrospectiva'));story.append(top);
  const orbit=$('div','annual-orbit');orbit.setAttribute('aria-hidden','true');const symbols=ch.effect==='hearts'?['♥','♡','♥','♡']:ch.effect==='laugh'?['✦','😂','✺','♡']:ch.effect==='call'?['♪','✦','·','♡']:['✦','✧','·','♡'];for(let i=0;i<19;i++){const part=$('span','annual-particle',symbols[i%symbols.length]);part.style.setProperty('--left',((i*37+7)%100)+'%');part.style.setProperty('--size',(14+(i*11)%35)+'px');part.style.setProperty('--duration',(5+(i%6))+'s');part.style.setProperty('--delay',(-i*.42)+'s');orbit.append(part);}story.append(orbit);
  const stage=$('div','annual-stage'), content=$('article','annual-content');content.append($('div','annual-kicker',ch.label||'Nossos 365 dias'));
- if(ch.photo&&payload.photo)content.append(pic('annual-hero'));
+ if(ch.photo){const src=typeof ch.photo==='string'?ch.photo:payload.photo;if(src)content.append(pic('annual-hero',src));}
  if(ch.title)content.append($('h2','annual-title',ch.title));
  let metric;if(Number.isFinite(ch.number)){metric=$('div','annual-metric','0');metric.setAttribute('aria-label',nf.format(ch.number));content.append(metric);}else if(ch.big)content.append($('div','annual-metric',ch.big));
  if(ch.unit)content.append($('div','annual-unit',ch.unit));
