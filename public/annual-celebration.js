@@ -17,8 +17,8 @@ function cleanup(){activeRequest++;payload=null;userKey='';close();launcher?.rem
 function showLauncher(){if(!payload||launcher)return;launcher=button('annual-launcher','♡ '+payload.title,openInvite);document.body.append(launcher);}
 function initDialog(){if(dialog){dialog.replaceChildren();return dialog;}dialog=$('dialog','annual-wrap');dialog.id=id;dialog.setAttribute('aria-label',payload.title);dialog.addEventListener('cancel',e=>{e.preventDefault();close();});dialog.addEventListener('click',e=>{if(e.target===dialog)close();});document.body.append(dialog);dialog.showModal();return dialog;}
 function pic(cls){const img=$('img',cls);img.alt='Foto de vocês';img.src=payload.photo||'';img.onerror=()=>img.remove();return img;}
-function openInvite(){if(!payload)return;launcher?.remove();launcher=null;const d=initDialog(), c=$('section','annual-invite');c.append($('div','annual-kicker',payload.eyebrow||'LifeOS • Uma história especial'));if(payload.photo)c.append(pic(''));c.append($('h2','',payload.title),$('p','',payload.subtitle),button('annual-btn', 'Começar nossa retrospectiva',()=>{startAudio();index=0;render();}),button('annual-btn subtle','Agora não',()=>{markSeen();close();}));d.append(c);}
-function markSeen(){try{localStorage.setItem(id+':'+userKey,'1');}catch{}}
+function openInvite(){if(!payload)return;launcher?.remove();launcher=null;const d=initDialog(), c=$('section','annual-invite');c.append($('div','annual-kicker',payload.preview?'LifeOS • Prévia privada':(payload.eyebrow||'LifeOS • Uma história especial')));if(payload.photo)c.append(pic(''));c.append($('h2','',payload.title),$('p','',payload.subtitle),button('annual-btn', 'Começar nossa retrospectiva',()=>{startAudio();index=0;render();}),button('annual-btn subtle','Agora não',()=>{markSeen();close();}));d.append(c);}
+function markSeen(){try{localStorage.setItem(id+':'+userKey+(payload?.preview?':preview':''),'1');}catch{}}
 function counted(el,n){cancelAnimationFrame(animation);if(matchMedia('(prefers-reduced-motion: reduce)').matches){el.textContent=nf.format(n);return;}
 const start=performance.now();const update=t=>{const p=Math.min(1,(t-start)/1160);el.textContent=nf.format(Math.round(n*(1-Math.pow(1-p,3))));if(p<1)animation=requestAnimationFrame(update);};animation=requestAnimationFrame(update);}
 const palettes=[['#1d102c','#9e4379','#5a317f','#ffc9d8'],['#140e33','#3a58ae','#9e3079','#e8d4ff'],['#2d0b21','#b62766','#7d1c52','#ffd0dd'],['#221135','#ac5960','#bc6a26','#ffe2a5'],['#101c36','#2555ae','#502c7e','#a7e6ff'],['#252015','#a05733','#763465','#ffe0aa'],['#15182e','#753468','#2a668a','#eaceff']];
@@ -46,7 +46,7 @@ async function check(){
  const supa=window.lifeosContext.supa;if(auth!==supa){auth=supa;auth.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT')cleanup();});}
  const {data}=await supa.auth.getSession();if(!data?.session)return;const sess=data.session;
  const res=await fetch(API,{headers:{Authorization:'Bearer '+sess.access_token},cache:'no-store'});if(!res.ok||request!==activeRequest)return;const next=await res.json();if(request!==activeRequest||!Array.isArray(next.chapters)||!next.chapters.length)return;
- payload=next;userKey=sess.user.id;let seen=false;try{seen=localStorage.getItem(id+':'+userKey)==='1';}catch{}
+ payload=next;userKey=sess.user.id;let seen=false;try{seen=localStorage.getItem(id+':'+userKey+(payload?.preview?':preview':''))==='1';}catch{}
  if(seen)showLauncher();else openInvite();
  }catch{}finally{loading=false;}
 }
