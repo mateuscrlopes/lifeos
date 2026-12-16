@@ -98,3 +98,27 @@
   font-weight: 750;
 }
 
+
+/* O saldo é um módulo largo, não um botão de ação compacto. */
+#abaHoje #cardsHoje > .card-hoje:has(> .hoje-finance-card){
+  display:block!important; align-self:stretch!important; justify-self:stretch!important;
+  width:auto!important; min-width:0!important; max-width:none!important;
+}
+#abaHoje #cardsHoje .card-hoje > button.hoje-finance-card{
+  box-sizing:border-box!important; display:grid!important;
+  width:100%!important; min-width:0!important; max-width:none!important;
+  height:auto!important; min-height:80px!important; max-height:none!important;
+  aspect-ratio:auto!important; margin:0!important; padding:14px 16px!important;
+  grid-template-columns:38px minmax(0,1fr) auto!important;
+  place-items:center stretch!important; gap:12px!important;
+  text-align:left!important; white-space:normal!important;
+}
+#abaHoje #cardsHoje .hoje-finance-copy{min-width:0;max-width:100%;gap:3px}
+#abaHoje #cardsHoje .hoje-finance-copy strong{font-size:clamp(16px,4.5vw,21px);line-height:1.12;overflow-wrap:anywhere}
+#abaHoje #cardsHoje .hoje-finance-title{font-size:11px}
+#abaHoje #cardsHoje .hoje-finance-copy small{display:block;overflow:visible;white-space:normal;overflow-wrap:anywhere;font-size:10px;line-height:1.45}
+#abaHoje #cardsHoje .hoje-finance-action{justify-self:end;white-space:nowrap;flex-shrink:0}
+@media(max-width:340px){
+  #abaHoje #cardsHoje .card-hoje > button.hoje-finance-card{grid-template-columns:34px minmax(0,1fr)!important;gap:8px!important;padding:12px!important}
+  #abaHoje #cardsHoje .hoje-finance-action{grid-column:2;justify-self:start}
+}
