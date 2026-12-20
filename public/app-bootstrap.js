@@ -91,6 +91,7 @@ async function bootstrap() {
 
   // O app é sempre a última unidade funcional a iniciar.
   await import('./annual-celebration.js?v=3');
+  await import('./nordeste-trip.js?v=1').catch(error => console.warn('[Nordeste Trip]', error));
   await import('./app.js?v=15');
 
   document.documentElement.dataset.lifeosBoot = 'ready';
