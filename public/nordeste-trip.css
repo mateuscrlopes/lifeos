@@ -43,3 +43,15 @@
 .nt-link {display:inline-block;color:var(--sage);font-size:12px;font-weight:700;margin:9px 0 2px;text-decoration:underline;text-underline-offset:2px}
 .nt-refresh {margin:14px 0;width:100%}
 .nt-privacy {padding:3px 2px}
+
+.nt-central-card{background:var(--paper);border:1px solid var(--linha);border-radius:var(--r-lg);padding:16px;display:grid;gap:10px;min-width:0}
+.nt-central-heading{display:flex;align-items:center;gap:9px;font-size:16px;margin:0;color:var(--texto)}
+.nt-central-icon{display:grid;place-items:center;color:var(--sage)}
+.nt-budget-amount{font-size:26px;letter-spacing:-.035em;color:var(--sage)}
+.nt-destination-image{width:100%;aspect-ratio:16/7;object-fit:cover;border-radius:var(--r-md)}
+.nt-step{display:flex;align-items:flex-start;gap:10px;border-top:1px solid var(--linha);padding:10px 0}
+.nt-day-picker{display:grid;gap:6px;font-size:12px;font-weight:700;color:var(--muted)}
+.nt-select{width:100%;padding:11px;border-radius:var(--r-sm);border:1px solid var(--linha);background:var(--paper);color:var(--texto);font-size:14px}
+.nt-tabs{overflow:auto;scrollbar-width:none}.nt-tab{flex:1 0 auto;white-space:nowrap;padding:8px 11px}
+.nt-hero{background:linear-gradient(135deg,#1e4a34,#3d7d5c);color:#fff}
+.nt-hero-title,.nt-hero-sub{color:#fff}.nt-hero .nt-stat{background:#ffffff18}.nt-hero .nt-stat strong,.nt-hero .nt-stat span{color:#fff}

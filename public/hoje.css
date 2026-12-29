@@ -122,3 +122,6 @@
   #abaHoje #cardsHoje .card-hoje > button.hoje-finance-card{grid-template-columns:34px minmax(0,1fr)!important;gap:8px!important;padding:12px!important}
   #abaHoje #cardsHoje .hoje-finance-action{grid-column:2;justify-self:start}
 }
+
+.hoje-nordestrip-banner{display:flex;align-items:center;text-align:left;gap:12px;width:calc(100% - 40px);margin:12px 20px 0;padding:16px;background:var(--paper);color:var(--texto);border:1px solid var(--linha);border-radius:var(--r-lg)}
+.hoje-nordestrip-banner .hoje-finance-copy{flex:1;min-width:0}
