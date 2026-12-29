@@ -60,7 +60,7 @@ test('guard do estoque carrega antes do app e participa da validação estática
   const bootstrap = read('public/app-bootstrap.js');
   const validator = read('scripts/validar.js');
   assert.match(bootstrap, /stock-integrity\.js\?v=1/);
-  assert.ok(bootstrap.indexOf('stock-integrity.js') < bootstrap.indexOf("app.js?v=14"));
+  assert.ok(bootstrap.indexOf('stock-integrity.js') < bootstrap.indexOf("app.js?v=16"));
   assert.match(validator, /public\/stock-integrity\.js/);
   assert.match(validator, /public\/inventario\.js/);
   assert.match(validator, /public\/ponte-estoque\.js/);
