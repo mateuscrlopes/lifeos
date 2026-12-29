@@ -1,5 +1,5 @@
-import { icon } from './ui/icons.js';
-// Nordeste Trip — módulo de Tarefas. Dados e PDFs são protegidos por RLS;
+import { icon } from './ui/icons.js?v=2';
+// Nordeste Trip — central independente. Dados e PDFs são protegidos por RLS;
 // nenhum comprovante é incluído no bundle, cache local ou serviço público.
 const ROOT = 'nordeste-trip-root';
 const TABLE = 'nordeste_trip_';
@@ -19,38 +19,48 @@ const root = () => document.getElementById(ROOT);
 const content = () => document.getElementById('nt-content');
 function link(text,url) { try { const u=new URL(url); if(u.protocol!=='https:') return null; const a=el('a','nt-link',text); a.href=u.href;a.target='_blank';a.rel='noopener noreferrer';return a; } catch {return null;} }
 function status(msg, error=false) { const n=document.getElementById('nt-status'); if(n){n.textContent=msg;n.classList.toggle('nt-error',error);} }
-function cleanup() { generation++; authId=null; active=false;view='resumo';selectedDay=null;clearInterval(timelineTimer);timelineTimer=null;window.dispatchEvent(new CustomEvent('lifeos:nordestrip-banner',{detail:null}));tasks=[];days=[];tickets=[];activityChecks.clear(); for(const u of urls) URL.revokeObjectURL(u);urls.clear(); root()?.remove(); const parent=document.getElementById('subTarefas');if(parent)for(const child of parent.children)child.classList.remove('nt-hidden'); }
-function selectTrip(show) {
-  active=show;
+const navItems=[['resumo','Resumo','house'],['roteiro','Roteiro','map'],['gastos','Gastos','wallet'],['fechar','Fechar dia','calendarCheck']];
+let priorInert=new Map(), opener=null, photos={}, photoPromise=null;
+function glyph(name,size=19){const n=el('span','nt-glyph');n.innerHTML=icon(name,size);return n;}
+function iconButton(label,name,action,cls='nt-btn'){const b=button('',action,cls);b.append(glyph(name),el('span','',label));return b;}
+function changeView(key){view=key;render();root()?.querySelector('.nt-panel')?.scrollTo(0,0);}
+function loadPhotos(){if(!photoPromise)photoPromise=import('./nordestrip-photos.js?v=1').then(m=>{photos=m.destinationPhotos;if(active&&view==='resumo')render();}).catch(()=>{});}
+function cleanup() { selectTrip(false);generation++; authId=null;view='resumo';selectedDay=null;window.dispatchEvent(new CustomEvent('lifeos:nordestrip-banner',{detail:null}));tasks=[];days=[];tickets=[];activityChecks.clear();for(const u of urls)URL.revokeObjectURL(u);urls.clear();root()?.remove();}
+function selectTrip(show){
   const r=root();if(!r)return;
-  const parent=r.parentElement;
-  for(const child of parent.children)if(child!==r)child.classList.toggle('nt-hidden',show);
-  r.querySelector('.nt-panel').hidden=!show;
-  for(const b of r.querySelectorAll('[data-nt-mode]')) {const on=b.dataset.ntMode===(show?'trip':'general');b.classList.toggle('nt-selected',on);b.setAttribute('aria-pressed',String(on));}
-  clearInterval(timelineTimer);timelineTimer=null;
-  if(show) {refresh();timelineTimer=setInterval(()=>{if(active&&view==='resumo'&&document.visibilityState==='visible')updateNext();},30000);}
+  if(show===active)return;
+  active=show;r.hidden=!show;
+  if(show){
+    opener=document.activeElement;priorInert.clear();
+    for(const child of r.parentElement.children)if(child!==r){priorInert.set(child,child.inert);child.inert=true;}
+    view='resumo';render();loadPhotos();refresh();r.querySelector('.nt-back').focus();
+    timelineTimer=setInterval(()=>{if(active&&document.visibilityState==='visible')updateNext();},30000);
+  }else{
+    clearInterval(timelineTimer);timelineTimer=null;
+    for(const [node,value] of priorInert)node.inert=value;priorInert.clear();
+    opener?.focus?.();opener=null;
+  }
 }
 function mount(){
-  const pane=document.getElementById('subTarefas');
-  if(!pane || root()) return;
-  if(!document.getElementById('nt-css')){const css=el('link');css.id='nt-css';css.rel='stylesheet';css.href='/nordeste-trip.css?v=2';document.head.append(css);}
-  const r=el('section','nt-root');r.id=ROOT;
-  const nav=el('div','nt-switch');
-  for(const [label,key] of [['Tarefas gerais','general'],['Nordestrip','trip']]){
-    const b=button(label,()=>selectTrip(key==='trip'),'nt-switch-btn');b.dataset.ntMode=key;b.setAttribute('aria-pressed',String(key==='general'));if(key==='general')b.classList.add('nt-selected');nav.append(b);
-  }
-  const panel=el('div','nt-panel');panel.hidden=true;
-  const hero=el('header','nt-hero');const title=el('div','nt-hero-title','Nordestrip');hero.append(title,el('div','nt-hero-sub','Central da viagem'));
-  const stats=el('div','nt-stats');stats.id='nt-stats';hero.append(stats);panel.append(hero);
+  const pane=document.getElementById('telaApp');if(!pane||root())return;
+  if(!document.getElementById('nt-css')){const css=el('link');css.id='nt-css';css.rel='stylesheet';css.href='/nordeste-trip.css?v=3';document.head.append(css);}
+  const r=el('section','nt-root');r.id=ROOT;r.hidden=true;r.setAttribute('aria-label','Nordestrip');
+  const nav=el('header','nt-workspace');nav.append(iconButton('LifeOS','back',()=>selectTrip(false),'nt-back'),el('span','nt-workspace-current','Nordestrip'));
+  const panel=el('main','nt-panel');
+  const shell=el('div','nt-shell');
+  const hero=el('header','nt-hero');hero.id='nt-hero';shell.append(hero);
   const tabs=el('nav','nt-tabs');tabs.setAttribute('aria-label','Seções da viagem');
-  for(const [key,label] of [['resumo','Resumo'],['roteiro','Roteiro'],['gastos','Gastos'],['fechar','Fechar dia'],['pendencias','Pendências'],['passagens','Passagens']]){
-    const b=button(label,()=>{view=key;render();},'nt-tab');b.dataset.ntView=key;tabs.append(b);
+  const foot=el('nav','nt-bottom');foot.setAttribute('aria-label','Navegação Nordestrip');
+  for(const [key,label,name] of navItems){
+    const b=button(label,()=>changeView(key),'nt-tab');b.dataset.ntView=key;tabs.append(b);
+    const f=iconButton(label,name,()=>changeView(key),'nt-bottom-btn');f.dataset.ntView=key;foot.append(f);
   }
-  panel.append(tabs);
-  const feedback=el('div','nt-status');feedback.id='nt-status';feedback.setAttribute('role','status');feedback.setAttribute('aria-live','polite');panel.append(feedback);
-  const body=el('div','nt-content');body.id='nt-content';panel.append(body);
-  panel.append(button('Atualizar dados',()=>refresh(),'nt-btn nt-refresh'));
-  r.append(nav,panel);pane.prepend(r);
+  shell.append(tabs);
+  const feedback=el('div','nt-status');feedback.id='nt-status';feedback.setAttribute('role','status');feedback.setAttribute('aria-live','polite');shell.append(feedback);
+  const body=el('div','nt-content');body.id='nt-content';shell.append(body);
+  shell.append(button('Atualizar dados',()=>refresh(),'nt-refresh'));panel.append(shell);
+  r.append(nav,panel,foot);pane.append(r);
+  r.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();selectTrip(false);}});
 }
 async function ready(){
   const current=window.lifeosContext?.supa;
@@ -84,21 +94,17 @@ async function refresh(){
 }
 function render(){
   if(!active||!authId||!content())return;
-  for(const b of root().querySelectorAll('[data-nt-view]')){const yes=b.dataset.ntView===view;b.classList.toggle('nt-selected',yes);b.setAttribute('aria-current',yes?'page':'false');}
-  const stats=root().querySelector('#nt-stats');stats.replaceChildren();
-  const completed=tasks.filter(t=>t.category==='passagens'&&t.done).length, total=tasks.filter(t=>t.category==='passagens').length;
-  const lodging=tasks.filter(t=>t.category==='hospedagens'&&!t.done).length;
-  const missing=tickets.filter(t=>!t.filename&&t.owner_id===authId).length;
-  for(const [num,desc] of [[completed+'/'+total,'compras feitas'],[lodging,'hotéis a reservar'],[missing,'meus PDFs pendentes']]){
-    const card=el('div','nt-stat');card.append(el('strong','',num),el('span','',desc));stats.append(card);
-  }
+  const currentView=['pendencias','passagens'].includes(view)?'roteiro':view;
+  for(const b of root().querySelectorAll('[data-nt-view]')){const yes=b.dataset.ntView===currentView;b.classList.toggle('nt-selected',yes);b.setAttribute('aria-current',yes?'page':'false');}
+  const d=diaAtual(),hero=document.getElementById('nt-hero');hero.replaceChildren();
+  const topline=el('div','nt-hero-top');const mark=el('div','nt-hero-mark');mark.append(glyph('palm',20),el('span','','LifeOS / Viagens'));topline.append(mark,el('span','nt-hero-pill',d?'Dia '+(days.indexOf(d)+1)+' de '+days.length:'01–19 jan'));hero.append(topline,el('h1','nt-hero-title','Nordestrip'),el('p','nt-hero-sub','Mat & Gustavo'+(d?' · '+d.city:'')));
+  const forecast=el('div','nt-weather');forecast.append(glyph('cloudSun',21),el('span','',detailsFor(d).forecast||'Previsão a atualizar'));hero.append(forecast);
   content().replaceChildren();
-  if(view==='resumo') renderSummary();
-  else if(view==='gastos') renderMoney();
-  else if(view==='fechar') renderClose();
-  else if(view==='roteiro') renderDays();
-  else if(view==='passagens') renderTickets();
-  else renderTasks();
+  if(view==='resumo')renderSummary();
+  else if(view==='gastos')renderMoney();
+  else if(view==='fechar')renderClose();
+  else if(view==='roteiro')renderDays();
+  else {content().append(iconButton('Voltar ao roteiro','back',()=>changeView('roteiro')));if(view==='passagens')renderTickets();else renderTasks();}
 }
 async function update(table,id,payload){
   const token=generation;
@@ -129,12 +135,20 @@ function renderTasks(){
   }
 }
 function renderDays(){
-  const body=content();
-  for(const d of days){
-    const card=el('article','nt-day');
-    const pin=el('div','nt-date',date(d.day));
-    const copy=el('div','nt-copy');copy.append(el('strong','nt-title',d.city),el('p','nt-meta',d.plan),el('p','nt-sleep','Pernoite: '+d.overnight));card.append(pin,copy);card.append(button('Ver dia',()=>{selectedDay=d.day;view='resumo';render();}));body.append(card);
-  }
+  const body=content(),d=diaAtual();if(!d){body.append(el('p','nt-meta','Carregando roteiro…'));return;}
+  body.append(dayPicker(d));
+  const heading=el('div','nt-date-row');heading.append(el('h2','nt-section-heading',d.city),el('span','nt-pill',date(d.day)));body.append(heading);
+  const timeline=card('Programação','task');const events=timelineFor(d);
+  if(!events.length)timeline.append(el('p','nt-meta',d.plan));
+  else for(const [index,t] of events.entries()){
+    const row=el('div','nt-step');const copy=el('div','nt-copy');const title=el('strong','nt-title',t.activity);const label=el('span','nt-meta');label.dataset.ntTime=t.time||'';
+    const activityKey=String(t.id||t.time+'|'+t.activity).slice(0,500);const k=d.day+'|'+activityKey;const cb=el('input','nt-check');cb.type='checkbox';cb.checked=!!activityChecks.get(k);cb.setAttribute('aria-label','Marcar atividade realizada: '+t.activity);label.dataset.ntChecked=String(cb.checked);label.textContent=cb.checked?'Realizado':'Previsto';cb.addEventListener('change',async()=>{const token=generation;const done=cb.checked;cb.disabled=true;const {error}=await ctx.from(TABLE+'activity_checks').upsert({day:d.day,auth_id:authId,activity_key:activityKey,done},{onConflict:'day,auth_id,activity_key'});if(token!==generation)return;if(error){cb.checked=!done;status('Não foi possível salvar a confirmação.',true);}else{activityChecks.set(k,done);label.dataset.ntChecked=String(done);label.textContent=done?'Realizado':'Previsto';updateNext();}cb.disabled=false;});
+    copy.append(title,label);row.append(el('span','nt-date',t.time||'A definir'),copy,cb);timeline.append(row);
+  } body.append(timeline);
+
+  updateNext();
+  const info=detailsFor(d);const p=card('Pendências e logística','task');if(info.transport)p.append(el('p','nt-meta',info.transport));if(info.pending)p.append(el('p','nt-meta',info.pending));for(const t of tasks.filter(t=>!t.done&&t.due_date===d.day))p.append(taskCard(t));p.append(button('Todas as pendências',()=>changeView('pendencias')),button('Passagens e comprovantes',()=>changeView('passagens')));body.append(p);
+  const all=el('details','nt-central-card');all.append(el('summary','nt-title','Todos os dias da viagem'));for(const item of days){const b=button(date(item.day)+' · '+item.city,()=>{selectedDay=item.day;changeView('roteiro');},'nt-day-choice');all.append(b);}body.append(all);
 }
 
 function card(title, iconName) {
@@ -142,16 +156,16 @@ function card(title, iconName) {
   const heading=el('h3','nt-central-heading'); const pict=el('span','nt-central-icon'); pict.innerHTML=icon(iconName,19);heading.append(pict,document.createTextNode(title)); node.append(heading); return node;
 }
 function openAcertos(){
-  window.trocarAba?.('financeiro');
+  selectTrip(false);window.trocarAba?.('financeiro');
   window.dispatchEvent(new CustomEvent('lifeos:financeiro-shell-ir',{detail:{secao:'acertos'}}));
 }
 function detailsFor(d){return d?.detail && typeof d.detail==='object'?d.detail:{};}
 function timelineFor(d){const ts=detailsFor(d).timeline;return Array.isArray(ts)?ts.filter(t=>t&&typeof t.activity==='string'):[];}
 function updateNext(){
-  const d=diaAtual(),node=document.getElementById('nt-next-activity'); if(!d||!node)return;
+  const d=diaAtual(),node=document.getElementById('nt-next-activity'); if(!d)return;
   const now=localTime(),today=localDay(),events=timelineFor(d);
   const next=d.day<today?null:events.find(t=>/^\d\d:\d\d$/.test(t.time)&&(d.day>today||t.time>=now));
-  node.textContent=next?next.time+' · '+next.activity:events.length?'Revisar atividades e pendências do dia':'Cronograma detalhado aguardando importação';
+  if(node)node.textContent=next?next.time+' · '+next.activity:events.length?'Revisar atividades e pendências do dia':'Cronograma detalhado aguardando importação';
   const time=document.getElementById('nt-current-time');if(time)time.textContent=d.day===today?'Agora · '+now:'Dia selecionado';
   for(const label of content()?.querySelectorAll('[data-nt-time]')||[]){
     const past=d.day<today||(d.day===today&&label.dataset.ntTime<now);
@@ -163,36 +177,41 @@ function dayPicker(d){
   for(const item of days){const option=el('option','',date(item.day)+' · '+item.city);option.value=item.day;option.selected=item.day===d?.day;select.append(option);}
   select.addEventListener('change',()=>{selectedDay=select.value;render();});field.append(select);return field;
 }
+function budgetTiles(d){
+  const grid=el('div','nt-budget-grid'), amount=detailsFor(d).budget?.perPerson;
+  for(const [person,cap] of [['Mat',amount],['Gustavo',amount]]){
+    const tile=el('div','nt-budget-tile');tile.append(el('span','nt-budget-person',person),el('strong','nt-budget-amount',Number.isFinite(cap)?money(cap):'A definir'),el('span','nt-meta','Teto sugerido do dia'));grid.append(tile);
+  }return grid;
+}
+function destinationPhoto(d){
+  const city=d.city.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,'-');
+  const key=Object.keys(photos).find(k=>city.includes(k))||(d.day.endsWith('-01')?'guarulhos':null),p=photos[key];if(!p)return null;
+  const fig=el('figure','nt-photo');const im=el('img','nt-destination-image');im.src=p.src;im.alt=d.city;im.decoding='async';
+  const caption=el('figcaption','nt-photo-credit');const a=link('Foto: '+p.author+' · '+p.license,p.source);if(a)caption.append(a);const l=link('Licença',p.licenseUrl);if(l)caption.append(l);fig.append(im,caption);return fig;
+}
+function recRow(name,title,value){const row=el('div','nt-recommendation');const ico=el('span','nt-rec-icon');ico.append(glyph(name,20));const copy=el('div','nt-copy');copy.append(el('strong','nt-title',title),el('p','nt-meta',value));row.append(ico,copy);return row;}
 function renderSummary(){
-  const body=content(),d=diaAtual();if(!d){body.append(el('p','nt-meta','Nenhum dia disponível.'));return;}
-  body.append(dayPicker(d));const info=detailsFor(d),top=card(d.city,'house');
-  if(info.image_url){try{const u=new URL(info.image_url);if(u.protocol==='https:'){const im=el('img','nt-destination-image');im.src=u.href;im.alt=d.city;im.loading='lazy';im.referrerPolicy='no-referrer';im.addEventListener('error',()=>im.remove());top.append(im);}}catch{}}
-  top.append(el('p','nt-meta',date(d.day)+' · '+d.overnight),el('p','nt-meta',info.transport||d.plan));body.append(top);
-  const budget=card('Orçamento do dia','wallet');const ceiling=info.budget?.perPerson;
-  budget.append(el('strong','nt-budget-amount',Number.isFinite(ceiling)?money(ceiling):'A definir'),el('p','nt-meta','Teto individual planejado · não é saldo bancário. Consulte Acertos para despesas registradas.'));
-  budget.append(button('Abrir gastos',()=>{view='gastos';render();},'nt-btn'));body.append(budget);
-  const next=card('Próxima atividade','task');const stamp=el('p','nt-meta');stamp.id='nt-current-time';const activity=el('strong','nt-title');activity.id='nt-next-activity';next.append(stamp,activity,button('Ver programação',()=>{view='roteiro';render();}));body.append(next);
-  const timeline=card('Programação','task');const events=timelineFor(d);
-  if(!events.length)timeline.append(el('p','nt-meta',d.plan));
-  else for(const [index,t] of events.entries()){
-    const row=el('div','nt-step');const copy=el('div','nt-copy');const title=el('strong','nt-title',t.activity);const label=el('span','nt-meta');label.dataset.ntTime=t.time||'';
-    const activityKey=String(t.id||t.time+'|'+t.activity).slice(0,500);const k=d.day+'|'+activityKey;const cb=el('input','nt-check');cb.type='checkbox';cb.checked=!!activityChecks.get(k);cb.setAttribute('aria-label','Marcar atividade realizada: '+t.activity);label.dataset.ntChecked=String(cb.checked);label.textContent=cb.checked?'Realizado':'Previsto';cb.addEventListener('change',async()=>{const token=generation;const done=cb.checked;cb.disabled=true;const {error}=await ctx.from(TABLE+'activity_checks').upsert({day:d.day,auth_id:authId,activity_key:activityKey,done},{onConflict:'day,auth_id,activity_key'});if(token!==generation)return;if(error){cb.checked=!done;status('Não foi possível salvar a confirmação.',true);}else{activityChecks.set(k,done);label.dataset.ntChecked=String(done);label.textContent=done?'Realizado':'Previsto';updateNext();}cb.disabled=false;});
-    copy.append(title,label);row.append(el('span','nt-date',t.time||'A definir'),copy,cb);timeline.append(row);
-  } body.append(timeline);
-  const rec=card('Clima e recomendações','plant');rec.append(el('p','nt-meta',info.forecast||'Previsão a atualizar pelo Radar Nordestrip.'),el('p','nt-meta',info.clothing||'Vestuário a confirmar'),el('p','nt-meta',info.rain||'Alternativa em caso de chuva a confirmar'));body.append(rec);
-  const pending=card('Pendências','task');if(info.pending)pending.append(el('p','nt-meta',info.pending));for(const t of tasks.filter(t=>!t.done&&t.due_date===d.day))pending.append(taskCard(t));pending.append(button('Ver todas',()=>{view='pendencias';render();}));body.append(pending);
-  body.append(button('Registrar despesa em Acertos',openAcertos,'nt-btn nt-primary')); updateNext();
+  const body=content(),d=diaAtual();if(!d){body.append(el('p','nt-meta','Carregando roteiro…'));return;}
+  const info=detailsFor(d),photo=destinationPhoto(d);if(photo)body.append(photo);
+  const heading=el('div','nt-date-row');const formatted=new Intl.DateTimeFormat('pt-BR',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'}).format(new Date(d.day+'T12:00:00Z'));heading.append(el('h2','nt-section-heading',formatted[0].toUpperCase()+formatted.slice(1)),el('span','nt-pill',d.city));body.append(heading,dayPicker(d),budgetTiles(d));
+  const next=el('section','nt-next-card');const top=el('div','nt-next-top');top.append(glyph('clock'),el('strong','','Próxima atividade'));const stamp=el('span','nt-next-status');stamp.id='nt-current-time';top.append(stamp);
+  const activity=el('strong','nt-next-activity');activity.id='nt-next-activity';next.append(top,activity,iconButton('Ver programação','chevron',()=>changeView('roteiro'),'nt-text-action'));body.append(next);
+  const rec=card('Recomendações do dia','sparkles');
+  rec.append(recRow('shirt','O que vestir',info.clothing||'Vestuário a confirmar'),recRow('luggage','Logística',info.transport||d.plan||'Consulte o roteiro'),recRow('cloudSun','Se chover',info.rain||'Alternativa a confirmar'));body.append(rec);
+  body.append(iconButton('Registrar despesa','plus',()=>changeView('gastos'),'nt-btn nt-primary nt-wide'));updateNext();
 }
 function renderMoney(){
-  const body=content(),d=diaAtual();if(d)body.append(dayPicker(d));const info=detailsFor(d);
-  const b=card('Orçamento e gastos','wallet');const n=info.budget?.perPerson;b.append(el('strong','nt-budget-amount',Number.isFinite(n)?money(n):'A definir'),el('p','nt-meta','Teto individual planejado. O saldo consumido será disponibilizado após a conexão validada com o registro financeiro existente.'));body.append(b);
-  const c=card('Acertos da viagem','swap');c.append(el('p','nt-meta','Use o financeiro que já existe. Não criamos uma segunda despesa nem sincronizamos pelo navegador. O registro rápido embutido depende da integração segura.'),button('Abrir Acertos',openAcertos,'nt-btn nt-primary'));body.append(c);
+  const body=content(),d=diaAtual();if(d)body.append(dayPicker(d),budgetTiles(d));
+  const b=card('Gastos do dia','wallet');b.append(el('p','nt-meta','Os valores acima são tetos planejados, não saldos bancários. As despesas reais estão no financeiro.'));body.append(b);
+  const c=card('Acertos da viagem','swap');c.append(el('p','nt-meta','Registre transporte, alimentação, passeios e outros gastos no financeiro do LifeOS, com a divisão entre Mat e Gustavo.'),iconButton('Registrar em Acertos','plus',openAcertos,'nt-btn nt-primary'));body.append(c);
 }
 function renderClose(){
-  const body=content(),d=diaAtual();if(d)body.append(dayPicker(d));const c=card('Fechamento do dia','check');
-  c.append(el('p','nt-meta','Compare o consumo de cada pessoa com o teto previsto antes de redistribuir economias. O valor não pode ser calculado com segurança até ligar as despesas reais.'),button('Revisar Acertos',openAcertos),button('Revisar programação',()=>{view='roteiro';render();}));body.append(c);
+  const body=content(),d=diaAtual();if(d)body.append(dayPicker(d),budgetTiles(d));const c=card('Fechamento do dia','calendarCheck');
+  const events=timelineFor(d);const done=events.filter(t=>activityChecks.get(d?.day+'|'+String(t.id||t.time+'|'+t.activity).slice(0,500))).length;
+  c.append(el('strong','nt-budget-amount',done+' de '+events.length),el('p','nt-meta','Atividades confirmadas por você'),button('Revisar programação',()=>changeView('roteiro')));body.append(c);
+  const b=card('Economia do dia','wallet');b.append(el('p','nt-meta','O fechamento financeiro e a redistribuição dependem de conferir os gastos reais no LifeOS.'),button('Revisar Acertos',openAcertos));body.append(b);
 }
-window.addEventListener('lifeos:nordestrip-open',()=>{if(!authId)return;window.trocarAba?.('casa');window.trocarSub?.('tarefas',null);view='resumo';selectTrip(true);});
+window.addEventListener('lifeos:nordestrip-open',()=>{if(authId)selectTrip(true);});
 
 function toBase64(file){return new Promise((resolve,reject)=>{const r=new FileReader();r.onerror=reject;r.onload=()=>resolve(String(r.result).split(',')[1]);r.readAsDataURL(file);});}
 async function upload(file,t){
