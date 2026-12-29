@@ -96,3 +96,5 @@
 .nt-select{min-width:0;font-size:12px;padding:9px;background:var(--paper)}
 .nt-status:empty{display:none}
 @media(max-width:360px){.nt-shell{padding-inline:12px}.nt-hero{padding:14px}.nt-budget-amount{font-size:21px}.nt-root .nt-tab{font-size:11px}.nt-section-heading{font-size:14px}}
+
+.nt-root .nt-budget-edit{font-size:11px;font-weight:750;text-align:left;color:var(--sage);padding:4px 0;min-height:33px;align-self:flex-start;text-decoration:underline;text-underline-offset:3px}.nt-budget-line{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;color:var(--muted);border-bottom:1px solid var(--linha);padding:7px 0}.nt-budget-line strong{color:var(--texto);white-space:nowrap}.nt-budget-field{display:grid;gap:6px;font-size:13px;font-weight:700;color:var(--muted);margin:3px 0 9px}.nt-budget-field .nt-select{font-size:16px}.nt-budget-field + .nt-btn{width:100%}
