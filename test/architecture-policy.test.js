@@ -16,9 +16,9 @@ test('regra de estoque é domínio puro e não inicializa a aplicação', () => 
 test('mobile possui um único bootstrap explícito', () => {
   const html = read('public/index.html');
   const bootstrap = read('public/app-bootstrap.js');
-  assert.match(html, /src="\/app-bootstrap\.js\?v=1"/);
+  assert.match(html, /src="\/app-bootstrap\.js\?v=5"/);
   assert.doesNotMatch(html, /type="module" src="app\.js/);
-  assert.match(bootstrap, /await import\('\.\/app\.js\?v=14'\)/);
+  assert.match(bootstrap, /await import\('\.\/app\.js\?v=16'\)/);
   assert.match(bootstrap, /await import\('\.\/ui\/index\.js\?v=1'\)/);
 });
 
@@ -56,7 +56,7 @@ test('Hoje usa CSS declarativo e catálogo oficial de ícones', () => {
   const hoje = read('public/hoje-view.js');
   const icons = read('public/ui/icons.js');
 
-  assert.match(html, /href="\/hoje\.css\?v=2"/);
+  assert.match(html, /href="\/hoje\.css\?v=4"/);
   assert.match(hoje, /import \{ icon \} from '\.\/ui\/icons\.js';/);
   assert.doesNotMatch(hoje, /const ICONS = \{/);
   assert.doesNotMatch(hoje, /document\.head\.appendChild\(link\)|function ensureStyle\(/);
@@ -69,7 +69,7 @@ test('Hoje e Casa possuem owners reais fora do monólito', () => {
   const casa = read('public/casa-view.js');
   const navigation = read('public/navigation.js');
 
-  assert.match(app, /import \{ renderizarHoje \} from '\.\/hoje-view\.js\?v=2';/);
+  assert.match(app, /import \{ renderizarHoje \} from '\.\/hoje-view\.js\?v=3';/);
   assert.match(app, /renderizarHoje\(\{dados,plantasUrgentes:urgentes\}\)/);
   assert.doesNotMatch(app, /function criarCartaoHoje\(|const mg=el\('metricasHoje'\)/);
   assert.match(hoje, /export function renderizarHoje/);
