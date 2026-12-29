@@ -16,7 +16,7 @@ test('regra de estoque é domínio puro e não inicializa a aplicação', () => 
 test('mobile possui um único bootstrap explícito', () => {
   const html = read('public/index.html');
   const bootstrap = read('public/app-bootstrap.js');
-  assert.match(html, /src="\/app-bootstrap\.js\?v=6"/);
+  assert.match(html, /src="\/app-bootstrap\.js\?v=7"/);
   assert.doesNotMatch(html, /type="module" src="app\.js/);
   assert.match(bootstrap, /await import\('\.\/app\.js\?v=16'\)/);
   assert.match(bootstrap, /await import\('\.\/ui\/index\.js\?v=1'\)/);
