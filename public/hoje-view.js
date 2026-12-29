@@ -364,3 +364,10 @@ window.addEventListener('lifeos:financeiro-resumo', event => {
   if (atual) atual.replaceWith(novo);
   else mount.prepend(novo);
 });
+
+// Nordestrip: Hoje owns the banner; trip module only supplies permission/status.
+window.addEventListener('lifeos:nordestrip-banner',event=>{
+ const hero=el('heroHoje');if(!hero)return;let banner=el('hojeNordestripBanner');
+ if(!event.detail?.enabled){banner?.remove();return;}
+ if(!banner){banner=document.createElement('button');banner.id='hojeNordestripBanner';banner.type='button';banner.className='cartao hoje-nordestrip-banner';banner.innerHTML=`<span class="hoje-finance-icon">${svg('task',20)}</span><span class="hoje-finance-copy"><strong>Nordestrip</strong><small>Roteiro, pendências, gastos e acertos</small></span><span>${svg('chevron',18)}</span>`;banner.addEventListener('click',()=>window.dispatchEvent(new CustomEvent('lifeos:nordestrip-open')));hero.after(banner);}
+});
