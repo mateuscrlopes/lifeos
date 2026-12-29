@@ -22,5 +22,5 @@ test('shim antigo não injeta mais CSS concorrente no mobile', () => {
   const js = ler('public/alimentacao-contextual-mobile-fix.js');
   const html = ler('public/index.html');
   assert.doesNotMatch(js, /alimentacao-contextual-mobile-fix\.css/);
-  assert.match(html, /href="\/hoje\.css\?v=2"/);
+  assert.match(html, /href="\/hoje\.css\?v=4"/);
 });
