@@ -1,4 +1,12 @@
 const PATHS = Object.freeze({
+  palm: '<path d="M12 22c1-7 2-11 1-15M13 7C9 1 4 3 2 7c4-2 7-1 10 2M13 7c2-5 7-5 9-1-4-1-6 0-8 3M13 8c-1-4-2-5-5-6M10 22h7"/>',
+  cloudSun: '<path d="M12 2v2M4.9 4.9l1.4 1.4M2 12h2M20 5l-2 2M17 11a5 5 0 1 0-9 3"/><path d="M8 22h10a4 4 0 1 0-1-7.9A5 5 0 0 0 8 16a3 3 0 0 0 0 6Z"/>',
+  map: '<path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3ZM9 3v15M15 6v15"/>',
+  calendarCheck: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18m-13 5 3 3 5-5"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v6l4 2"/>',
+  shirt: '<path d="m8 3-5 3-1 5 5 2v9h10v-9l5-2-1-5-5-3a4 4 0 0 1-8 0Z"/>',
+  luggage: '<rect x="5" y="7" width="14" height="14" rx="2"/><path d="M9 7V3h6v4M9 11v6M15 11v6M8 21v1M16 21v1"/>',
+  sparkles: '<path d="m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5L12 3ZM5 2v4M3 4h4M19 18v4M17 20h4"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z"/>',
   trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 10v6M14 10v6"/>',
