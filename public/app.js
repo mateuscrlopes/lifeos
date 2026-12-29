@@ -4,7 +4,7 @@ import { sincronizarItem, reporEstoque } from './ponte-estoque.js';
 import { calcularStatusConta, rotuloStatusConta, formatarValor } from './status-conta.js';
 import { excluirContaPorId } from './contas.js';
 import { saudacao, montarHoje, inicioSemana, formatarDataISO } from './hoje.js';
-import { renderizarHoje } from './hoje-view.js?v=2';
+import { renderizarHoje } from './hoje-view.js?v=3';
 import { trocarSubCasa } from './casa-view.js?v=1';
 import { criarNavegacao } from './navigation.js?v=1';
 import { renderizarListaPlantas } from './plantas-view.js?v=1';
